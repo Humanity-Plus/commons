@@ -1,5 +1,13 @@
 # humanity-plus-commons
 
+## 0.6.1
+
+### Patch Changes
+
+- [#54](https://github.com/Humanity-Plus/commons/pull/54) [`7c86984`](https://github.com/Humanity-Plus/commons/commit/7c86984d3cf0ef124925eb167924d65e239824b2) Thanks [@PaalTB](https://github.com/PaalTB)! - `map-primitives` now installs with the skills CLI. Its description wasn't valid YAML, so `npx skills add Humanity-Plus/commons` silently left it out, while the Claude Code plugin loaded it fine. CI now checks that every skill's frontmatter parses.
+
+- [#56](https://github.com/Humanity-Plus/commons/pull/56) [`6c7e5b0`](https://github.com/Humanity-Plus/commons/commit/6c7e5b0721f242589cfd95d4a03e0dd83a47415e) Thanks [@Paalt](https://github.com/Paalt)! - `review-issues` now gives every review-debt issue a **Search** line: the structural pattern that finds the defect class, run before filing. A fixer reruns it rather than trusting a locations list that is out of date by the time the issue is picked up. A recipe now cites each rule it relies on by `path:line`. A step that would turn an existing test red is filed as a question for the owner, not as an instruction.
+
 ## 0.6.0
 
 ### Minor Changes

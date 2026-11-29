@@ -107,9 +107,23 @@ The user may pass arguments when invoking the skill (e.g. `/review-issues <args>
    - Body: a 2–4 sentence *what & why* condensed from the finding's evidence; the
      locations as a `file:line` list (permalinks at `meta.headSha` when `meta.repo`
      is set and the review read that commit; a review that recorded another
-     `meta.reviewedSha` read a merged tree, so its locations stay plain text); the suggestion (the fix recipe a later agent will follow); severity
+     `meta.reviewedSha` read a merged tree, so its locations stay plain text); a
+     **Search** line; the suggestion (the fix recipe a later agent will follow); severity
      and the cited `rule` if any; the source (`PR #N` / branch); and the last line
      exactly: `` `review-debt-fp-<hash>` ``.
+   - The **Search** line is the structural pattern that finds the class: a grep or
+     ast-grep pattern and the paths it runs over, matching the shape (`useRef(false)`
+     beside a `finally`, a field name where it is written), not a function name or a
+     literal copy. Run it yourself before filing and list what it finds, not only the
+     sites the review saw. The locations are a snapshot; the fixer reruns the search
+     for the sites added or drifted since.
+   - **The recipe cites every rule it relies on, by `path:line`.** A limit or rule you
+     cannot point to stays out: one issue told the fixer to keep a file "under the
+     size the testing conventions allow", and they set no size. Check the recipe
+     against the tests in the area first: a step that would turn an existing test red
+     changes behaviour something pins on purpose, so write it as a question for the
+     owner in the issue, not as a step (one recipe asked for a change that would
+     have let a save naming another user's category succeed, which a test refuses).
    - Labels: `review-debt` plus **one topical label matched against the repo's
      existing labels first** (`gh label list` — a repo with `test-coverage`
      doesn't need a new `zero` or `interface` label; ZOMBIES letters and lens

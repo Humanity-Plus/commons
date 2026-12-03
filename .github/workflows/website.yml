@@ -28,3 +28,18 @@ jobs:
 
       - name: Compare the live pages with this checkout
         run: node scripts/check-website-plugins.mjs
+
+  report-failure:
+    needs: [website]
+    # A dispatched run is started by the office's GitHub App, so GitHub's
+    # failure email reaches no one (humanity-plus ADR-0061). Cancelled covers
+    # a job that hit its timeout.
+    if: ${{ always() && github.event_name == 'workflow_dispatch' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - uses: Humanity-Plus/dev-tools/.github/actions/report-failure@9b3c4105126c89aad23389c926f3d4051ed656a8 # report-failure/v1.0.0
+        with:
+          title: Website plugin check failed

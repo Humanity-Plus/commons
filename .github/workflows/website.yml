@@ -13,8 +13,9 @@ on:
       - "scripts/check-website-plugins.mjs"
       - "scripts/plugins.mjs"
       - ".github/workflows/website.yml"
-  schedule:
-    - cron: "17 6 * * 1"
+  # The weekly run, Monday 06:17 UTC, is started by a cron in the Humanity
+  # Plus office's Convex deployment (humanity-plus ADR-0061); GitHub's
+  # schedule trigger started it hours late.
   workflow_dispatch:
 
 jobs:

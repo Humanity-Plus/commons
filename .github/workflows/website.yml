@@ -40,6 +40,20 @@ jobs:
     permissions:
       issues: write
     steps:
-      - uses: Humanity-Plus/dev-tools/.github/actions/report-failure@9b3c4105126c89aad23389c926f3d4051ed656a8 # report-failure/v1.0.0
-        with:
-          title: Website plugin check failed
+      # dev-tools' report-failure action does the same, but a public
+      # repository cannot use an action from a private one.
+      - name: Open or comment on the failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: Website plugin check failed
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          body="$GITHUB_WORKFLOW failed: $RUN_URL"
+          existing=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 500 \
+            --json number,title |
+            jq -r --arg title "$TITLE" 'first(.[] | select(.title == $title) | .number) // empty')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --repo "$GITHUB_REPOSITORY" --body "$body"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body "$body"
+          fi

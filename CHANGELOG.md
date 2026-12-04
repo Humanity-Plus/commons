@@ -1,5 +1,13 @@
 # humanity-plus-commons
 
+## 0.6.2
+
+### Patch Changes
+
+- [#58](https://github.com/Humanity-Plus/commons/pull/58) [`b06d57d`](https://github.com/Humanity-Plus/commons/commit/b06d57d234c0a01e660d3c3c6f060fce55718e10) Thanks [@Paalt](https://github.com/Paalt)! - `create-verify-skill` now gives a repo with a Skegmada fork manifest (`fork.config.json` or `fork.config.ts`) a fork mode, and a refresh adds one to a skill that lacks it. In a fork, the generated skill drives the app Skegmada already runs: it reads the preview URL and the fork's backend from `SKEGMADA_*` variables, Launch starts no process, Cleanup stops nothing, and Doctor checks the preview, the backend and that the backend runs this checkout's functions instead of pids and ports. Sign-in and personas work without widening a dev-only test gate. Journeys take every URL from the driver instead of building hosts from a cloud deployment name, and a run proves only the mode it ran in, so a fork mode counts as proven only after a run in a real fork.
+
+- [#60](https://github.com/Humanity-Plus/commons/pull/60) [`e54f3cf`](https://github.com/Humanity-Plus/commons/commit/e54f3cf6b694b7ffb266a09b8a2339cea38e7d38) Thanks [@Paalt](https://github.com/Paalt)! - `create-verify-skill` now has generated verify skills sign in the way users do: every journey fills and submits the app's real sign-in form, in local and fork mode. A dev-only test route may still create personas or seed their state, but never signs one in, so a broken sign-in fails the run instead of reaching production. The credential stays out of screenshots, traces, evidence, transcripts, and errors: a helper fills the field by reference, nothing records the filled form (sign-in runs in a browser context that records nothing), and a failed fill throws an error that names only the field, since Playwright's call log quotes the filled value. An app with no password sign-in gets the closest real path, reported as a gap, never a new bypass. A fork now gets every key and setting local dev has, through the fork manifest's `secrets` and fork setup; a feature no longer skips in a fork for a missing key, which is reported as a fork-setup gap instead. Refresh treats a journey that signs in through a test route, or a fork skip for a missing key, as harness drift.
+
 ## 0.6.1
 
 ### Patch Changes

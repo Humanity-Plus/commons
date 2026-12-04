@@ -62,8 +62,8 @@ skill); several *distinct* matches means several apps — ask which one.
 - **Your own checkout only.** Bootstrap builds, seeds, and starts the app
   and may touch the tree to make it start; refresh drives it. That is the
   same execution trust `resolve-review` demands: a branch you own, never a
-  colleague's or a fork's PR checkout (`gh pr view --json author` against
-  `gh api user` when in doubt). The recipes you write become "the sanctioned
+  colleague's PR checkout or one from a forked repo (`gh pr view --json
+  author` against `gh api user` when in doubt). The recipes you write become "the sanctioned
   way to run the app" for `review-pr`, so they must come from a tree you
   trust.
 - **A local or disposable instance only.** The generated Launch starts an
@@ -71,7 +71,9 @@ skill); several *distinct* matches means several apps — ask which one.
   as disposable), and Drive signs in only as seeded test personas. A repo
   with no local run path gets a skill that says its features are unprovable
   locally — never one that drives a shared, staging, or production
-  deployment.
+  deployment. A Skegmada fork counts as disposable: an isolated dev
+  environment whose app and self-hosted backend only that fork uses, which
+  the generated skill drives in its fork mode (section 2).
 
 **Where the skill lives — the host's project skill directory, detected not
 assumed.** Each agent host discovers project skills at its own path:
@@ -112,6 +114,11 @@ Answer these from the codebase; ask the user only what the repo can't tell you:
 - **Isolate.** Can two instances run side by side (ports, data dirs,
   profiles)? If not, the generated skill says so and refuses to double-drive
   a shared instance — corrupting the user's session is worse than skipping.
+- **Fork.** A `fork.config.json` or `fork.config.ts` at the root means agents
+  also work in Skegmada forks, where the app already runs at a preview URL.
+  Read the manifest and the repo's fork setup script: the public services,
+  the backend, the test account setup creates, the flags it sets, and the
+  dev-only routes a fork closes. Such a repo gets a fork mode (section 2).
 
 If the checkout doesn't build or start as-is, fix that first or report it
 precisely before generating; a skill written against a broken base teaches
@@ -184,7 +191,11 @@ grounded in what the interview found:
   proves only happy paths.
 - **Drive.** The harness recipe with this repo's real selectors, commands, and
   routes. Prefer stable handles — ARIA labels, data attributes, prompt strings,
-  route paths — over coordinates and tab order.
+  route paths — over coordinates and tab order. Journeys take every origin
+  and backend URL from the driver; never build a host from a cloud
+  deployment name (field: two journeys rewrote the backend's HTTP-actions
+  host into its client host, a cloud naming scheme a fork's self-hosted
+  backend doesn't follow).
 - **Evidence.** What to capture for a proof and where it goes:
   `review-report/verify/<feature>/<phase>-<sha7>/`, where `<phase>` names who
   ran it (`bootstrap`, `refresh`, `review`, `resolve`, `queue`) and `<sha7>`
@@ -213,6 +224,35 @@ grounded in what the interview found:
   remove the file. Never kill by process name or port. Cleanup removes
   instances and the per-run scratch state in the git dir, never the evidence
   and never the shared, rate-limited registrations.
+- **Fork mode**, when the repo has a fork manifest. Every command checks
+  `SKEGMADA_FORK_ID`; when it is set, the command reads the fork's variables
+  instead of the instance Launch recorded, and a missing variable fails by
+  name rather than falling back to Launch. The origin is the app service's
+  `SKEGMADA_<SERVICE>_PUBLIC_URL` (`SKEGMADA_WEB_PUBLIC_URL` for a service
+  named `web`). For a Convex backend, the CLI takes `SKEGMADA_BACKEND_URL`
+  and `SKEGMADA_BACKEND_ADMIN_KEY` as `CONVEX_SELF_HOSTED_URL` and
+  `CONVEX_SELF_HOSTED_ADMIN_KEY`; what the browser reaches is
+  `SKEGMADA_BACKEND_PUBLIC_URL` (the client) and `SKEGMADA_BACKEND_SITE_URL`
+  (HTTP actions). Skegmada's README lists the rest. In a fork:
+  - **Launch** starts nothing and **Cleanup** stops nothing: Skegmada owns
+    the fork's services. Launch at most sets the default persona and prints
+    its ready line.
+  - **Doctor** checks the preview and the backend instead of pids and ports:
+    the app answers, the test sign-in works, the backend has what the
+    personas need. The skill names the repo's command that pushes changed
+    backend functions to the fork.
+  - **Drive** signs in the way the fork allows, typically the sign-in form
+    with the test account fork setup created, read by reference. Never widen
+    a dev-only test gate to make the skill work: forks typically close
+    loopback-only test routes because their dev server listens beyond
+    loopback.
+  - **Personas** set through a test-helper route the fork closes call the
+    route's backend functions themselves, as the signed-in user. Whatever
+    those functions require, such as a flag on the deployment, fork setup
+    enables on the fork's own backend.
+
+  Fork mode replaces only the instance Launch would start. Outside a fork,
+  the refusals that keep the skill off shared cloud deployments still apply.
 - **Helpers.** Any script the skill ships is executable and its invocation
   appears in the skill body. A helper the reader has to reverse-engineer is
   not a helper.
@@ -275,14 +315,18 @@ failed iteration too, so broken attempts don't strand processes and ports.
 If you proved it in a stand-in for the real target (a container for a fresh
 VM, a local stack for a remote one), list every setup step the stand-in did
 that the target will not; those stay unverified until a run on the target
-covers them.
+covers them. A laptop is a stand-in for a fork: prove a fork mode with the
+same run from a real fork's agent, or hand it over as unverified (field: a
+fork mode's first run in a fork failed two journeys that passed on the
+laptop, because they built the backend's host from a cloud deployment name).
 
 ## 5. Hand over
 
 Report: where the skill lives, the personas found, the features mapped (and
 the user-facing surfaces you saw but didn't map yet), the feature you drove and
-where its evidence is, and anything the repo made unprovable (no seed for a
-state, no way to isolate instances). Tell the user the review toolkit now
+where its evidence is, where the fork mode was proven (or that it was not),
+and anything the repo made unprovable (no seed for a state, no way to isolate
+instances). Tell the user the review toolkit now
 consumes the skill — `resolve-review` drives touched features after its
 fixes, `review-pr` uses the recipes on owned checkouts, and loops built on
 them (a PR queue) drive the rest of a change's reach — and that a refresh run
@@ -316,21 +360,22 @@ keep it out of the corrections).
    last refresh) for user-facing surfaces missing from the map — a concrete
    source path is required before calling one missing. Check the seed for
    personas added or removed since the map was written. Re-read the skill's
-   own Launch, Doctor, and Cleanup against section 2's contract — pid file
-   and runtime state in the git dir, bounded wait, the fresh-worktree setup
-   step, derived identifiers sanitized and printed by Doctor, Doctor's
-   launched-from-this-commit and edits-reach-the-instance checks — a
-   section written before a contract rule existed is harness drift, fixed
-   under the helpers rule (field: a generated Launch kept deriving a
+   own Launch, Doctor, Cleanup, and journeys against section 2's contract —
+   pid file and runtime state in the git dir, bounded wait, the
+   fresh-worktree setup step, derived identifiers sanitized and printed by
+   Doctor, Doctor's launched-from-this-commit and edits-reach-the-instance
+   checks, journeys that take their URLs from the driver, a fork mode when
+   the repo has a fork manifest — a section written before a contract rule
+   existed is harness drift, fixed under the helpers rule (field: a generated Launch kept deriving a
    deployment name from the raw checkout path after the generator learned to
    sanitize it).
 4. **Live pass — required even when source looks clean.** Follow the skill's
-   own launch model. Doctor before the first drive, after any failed drive,
-   and on each fresh session where sessions are the unit. Exercise every
-   feature at least once, with the personas its file names. Evidence survives
-   every cleanup, checked at its location. Nothing a drive started outlives
-   the drive. A feature that can't be reached is `unreachable` only
-   with the concrete prerequisite and the route attempted; a prerequisite the
+   own launch model, or its fork mode when you run in a fork. Doctor before
+   the first drive, after any failed drive, and on each fresh session where
+   sessions are the unit. Exercise every feature at least once, with the
+   personas its file names. Evidence survives every cleanup, checked at its
+   location. Nothing a drive started outlives the drive. A feature that
+   can't be reached is `unreachable` only with the concrete prerequisite and the route attempted; a prerequisite the
    map omits is drift. Final teardown after the last drive.
 5. **Triage.** Wrong or missing user-POV description or paths → doc drift,
    fix it. Working behavior the harness can't drive → harness gap, fix it

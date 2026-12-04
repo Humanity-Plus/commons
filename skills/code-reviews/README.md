@@ -108,8 +108,9 @@ you every skill twice.
   `--force-pages`.
 - **Your app, on your own checkouts:** once the repo has a `verify-<app>` skill
   (from `create-verify-skill`), reviews and fixes on your own checkouts use it
-  without asking: it builds, seeds, and starts the app and signs in as seeded
-  test personas. Generated skills are written to run only against a local or
+  without asking: it builds, seeds, and starts the app (in a Skegmada fork,
+  a dev environment that already runs the app, it drives that app instead)
+  and signs in as seeded test personas. Generated skills are written to run only against a local or
   disposable instance, never a shared, staging, or production deployment, and
   the verify skill never runs on anyone else's PR.
 - **Your change, when you pass `interrogate`:** adversaries execute it in

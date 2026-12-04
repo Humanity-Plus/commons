@@ -112,7 +112,9 @@ Answer these from the codebase; ask the user only what the repo can't tell you:
   first — Playwright or Cypress specs, expect scripts, PTY helpers, curl-able
   endpoints, a debug port. Only then a generic recipe: a browser-automation
   harness or the host's own browser tools for web and Electron, a tmux or PTY
-  session for CLI and TUI, plain HTTP for services.
+  session for CLI and TUI, plain HTTP for services. A journey behind a
+  password sign-in needs a scripted harness: every fill through the host's
+  browser tools is a tool call, and its value lands in the transcript.
 - **Observe.** What evidence can be captured? Screenshots, terminal
   transcripts, response bodies, logs, exit codes, database state.
 - **Isolate.** Can two instances run side by side (ports, data dirs,
@@ -123,9 +125,11 @@ Answer these from the codebase; ask the user only what the repo can't tell you:
   Read the manifest and the repo's fork setup script: the public services,
   the backend, the test account setup creates, the flags it sets, and the
   dev-only routes a fork closes. Compare the manifest's `secrets` and what
-  fork setup sets against every key and setting the local run reads (its
-  env files, the backend's variables): one local dev has and the fork lacks
-  is a fork-setup gap. Such a repo gets a fork mode (section 2).
+  fork setup sets against the keys and settings the app's features read in
+  the local run (its env files, the backend's variables), leaving out what
+  names the instance (a deployment name or deploy key, URLs, ports), which
+  fork mode takes from the fork's own variables: one local dev has and the
+  fork lacks is a fork-setup gap. Such a repo gets a fork mode (section 2).
 
 If the checkout doesn't build or start as-is, fix that first or report it
 precisely before generating; a skill written against a broken base teaches
@@ -209,18 +213,26 @@ grounded in what the interview found:
   seed their state; it never signs a persona in for a journey, because a
   journey that skips the form keeps passing while sign-in is broken, and
   the break surfaces in production. The credential stays out of everything
-  a run leaves behind. A helper reads it from where the seed keeps it and
-  fills the field, so the value never travels through an agent's tool call
-  into a transcript. No screenshot, trace, or video records the filled form;
-  start them after the submit. The helper catches a failed fill and throws
-  a new error that names only the field: Playwright's call log quotes the
-  value a failed `fill` was given. An app with no password sign-in (OAuth
-  or magic link only) gets the closest real path, named as a gap under
-  Personas and in the handover: a magic link requested through the form and
-  opened from the local run's mail outbox, or the provider's own sign-in
-  with a test account the repo documents. Never add a route that hands out
-  a session; when no real path finishes locally, the journeys behind it are
-  `unreachable` with that prerequisite.
+  a run leaves behind. A helper reads it by reference (from the seed
+  outside a fork, from what fork setup sets inside one) and fills the
+  field, so the value never travels through an agent's tool call into a
+  transcript. No screenshot, trace, or video records the filled form: sign
+  in in a browser context that records nothing, then open the recording
+  context from its saved session (Playwright's `storageState`, a file kept
+  with the runtime state in the git dir, never under `review-report/`),
+  overriding any trace, video, or screenshot setting the repo's harness
+  config turns on. The helper catches a failed fill and throws a new error
+  that names only the field and carries nothing from the original (no
+  message, no `cause`): Playwright's call log quotes the value a failed
+  `fill` was given.
+
+  An app with no password sign-in (OAuth or magic link only) gets the
+  closest real path, named as a gap under Personas and in the handover: a
+  magic link requested through the form and opened from the local run's
+  mail outbox, or the provider's own sign-in with a test account the repo
+  documents. Never add a route that hands out a session; when no real path
+  finishes locally, the journeys behind it are `unreachable` with that
+  prerequisite.
 - **Evidence.** What to capture for a proof and where it goes:
   `review-report/verify/<feature>/<phase>-<sha7>/`, where `<phase>` names who
   ran it (`bootstrap`, `refresh`, `review`, `resolve`, `queue`) and `<sha7>`
@@ -280,15 +292,18 @@ grounded in what the interview found:
     loopback, which a fork's dev server is; forks commonly close
     loopback-only test routes for that reason. Whatever those functions
     require, such as a flag on the deployment, the repo's fork setup must
-    enable on the fork's own backend, which nothing else reads. Bootstrap
-    adds that to the fork setup script and reports the edit; refresh
-    reports it as a prerequisite and marks the features that need those
-    personas `unreachable` in a fork.
-  - **Every key and setting local dev has**, the fork has too: the
-    manifest's `secrets` pass it through and fork setup sets it where the
-    app reads it. A feature never skips because the fork lacks one; that is
-    a fork-setup gap. Bootstrap adds the key to the manifest and fork
-    setup, and reports the edit and the value the fork host must supply;
+    enable on the fork's own backend, which only that fork uses; the
+    functions still run behind the signed-in user. Bootstrap adds that to
+    the fork setup script and reports the edit; refresh reports it as a
+    prerequisite and marks the features that need those personas
+    `unreachable` in a fork.
+  - **Every key and setting local dev has**, the fork has too, apart from
+    what names the instance: the manifest's `secrets` pass it through and
+    fork setup sets it where the app reads it. A feature never skips
+    because the fork lacks one; that is a fork-setup gap. Bootstrap adds
+    the variable's name to the manifest's `secrets` and fork setup, and
+    reports the edit and the variable the fork host must supply, never its
+    value;
     refresh reports the gap and marks the features that need the key
     `unreachable` in a fork until it is fixed.
   - **A feature that can't run in a fork** because of a platform limit (it

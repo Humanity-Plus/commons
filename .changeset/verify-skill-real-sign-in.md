@@ -1,0 +1,5 @@
+---
+"humanity-plus-commons": patch
+---
+
+`create-verify-skill` now has generated verify skills sign in the way users do: every journey fills and submits the app's real sign-in form, in local and fork mode. A dev-only test route may still create personas or seed their state, but never signs one in, so a broken sign-in fails the run instead of reaching production. The credential stays out of screenshots, traces, evidence, transcripts, and errors: a helper fills the field by reference, nothing records the filled form (sign-in runs in a browser context that records nothing), and a failed fill throws an error that names only the field, since Playwright's call log quotes the filled value. An app with no password sign-in gets the closest real path, reported as a gap, never a new bypass. A fork now gets every key and setting local dev has, through the fork manifest's `secrets` and fork setup; a feature no longer skips in a fork for a missing key, which is reported as a fork-setup gap instead. Refresh treats a journey that signs in through a test route, or a fork skip for a missing key, as harness drift.

@@ -68,10 +68,10 @@ skill); several *distinct* matches means several apps — ask which one.
   trust.
 - **A local or disposable instance only.** The generated Launch starts an
   instance from the repo's own seed (or an environment the repo documents
-  as disposable), and Drive signs in only as seeded test personas. A repo
-  with no local run path gets a skill that says its features are unprovable
-  locally — never one that drives a shared, staging, or production
-  deployment.
+  as disposable), and Drive signs in only as seeded test personas, through
+  the same sign-in form a user fills. A repo with no local run path gets a
+  skill that says its features are unprovable locally — never one that
+  drives a shared, staging, or production deployment.
 
 **Where the skill lives — the host's project skill directory, detected not
 assumed.** Each agent host discovers project skills at its own path:
@@ -101,12 +101,17 @@ Answer these from the codebase; ask the user only what the repo can't tell you:
   are the **personas**: a feature can only be proven for the states the seed
   makes reachable, so the personas are part of the feature map, not an
   afterthought. Read credentials from the repo's seed or example-config files
-  by reference; never write a credential value into the skill.
+  by reference; never write a credential value into the skill. Find how a
+  user signs in, too: the form they fill and what it submits to. Every
+  journey signs in through that form; a dev-only test-login route the repo
+  has may set up personas, never sign one in (section 2's Drive).
 - **Drive.** How can an agent interact programmatically? Existing harnesses
   first — Playwright or Cypress specs, expect scripts, PTY helpers, curl-able
   endpoints, a debug port. Only then a generic recipe: a browser-automation
   harness or the host's own browser tools for web and Electron, a tmux or PTY
-  session for CLI and TUI, plain HTTP for services.
+  session for CLI and TUI, plain HTTP for services. A journey behind a
+  password sign-in needs a scripted harness: every fill through the host's
+  browser tools is a tool call, and its value lands in the transcript.
 - **Observe.** What evidence can be captured? Screenshots, terminal
   transcripts, response bodies, logs, exit codes, database state.
 - **Isolate.** Can two instances run side by side (ports, data dirs,
@@ -178,13 +183,42 @@ grounded in what the interview found:
   fails, Doctor names the command that resets or re-pushes. An agent runs
   it first whenever anything looks off.
 - **Personas.** One entry per seeded user state: a name, what state the seed
-  puts them in, how to sign in as them (the seed file and key, by reference),
-  and what they are for. The empty-state persona and the edge-case persona
-  earn their place here; a feature map that only knows the happy-path user
-  proves only happy paths.
+  puts them in, the credentials they sign in with (the seed file and key, by
+  reference), and what they are for. The empty-state persona and the
+  edge-case persona earn their place here; a feature map that only knows the
+  happy-path user proves only happy paths.
 - **Drive.** The harness recipe with this repo's real selectors, commands, and
   routes. Prefer stable handles — ARIA labels, data attributes, prompt strings,
-  route paths — over coordinates and tab order.
+  route paths — over coordinates and tab order. Journeys take every origin
+  and backend URL from the driver; never build a host from a cloud
+  deployment name (field: two journeys rewrote a backend's HTTP-actions
+  host into its client host, a cloud naming scheme self-hosted or local
+  backends don't follow).
+
+  **Sign in the way a user does**: fill the app's real sign-in form and
+  submit it. A dev-only test route may create personas or seed their state;
+  it never signs a persona in for a journey, because a journey that skips
+  the form keeps passing while sign-in is broken, and the break surfaces in
+  production. The credential stays out of everything a run leaves behind. A
+  helper reads it by reference (from the seed or local env file) and fills
+  the field, so the value never travels through an agent's tool call into a
+  transcript. No screenshot, trace, or video records the filled form: sign
+  in in a browser context that records nothing, then open the recording
+  context from its saved session (Playwright's `storageState`, a file kept
+  with the runtime state in the git dir, never under `review-report/`),
+  overriding any trace, video, or screenshot setting the repo's harness
+  config turns on. The helper catches a failed fill and throws a new error
+  that names only the field and carries nothing from the original (no
+  message, no `cause`): Playwright's call log quotes the value a failed
+  `fill` was given.
+
+  An app with no password sign-in (OAuth or magic link only) gets the
+  closest real path, named as a gap under Personas and in the handover: a
+  magic link requested through the form and opened from the local run's
+  mail outbox, or the provider's own sign-in with a test account the repo
+  documents. Never add a route that hands out a session; when no real path
+  finishes locally, the journeys behind it are `unreachable` with that
+  prerequisite.
 - **Evidence.** What to capture for a proof and where it goes:
   `review-report/verify/<feature>/<phase>-<sha7>/`, where `<phase>` names who
   ran it (`bootstrap`, `refresh`, `review`, `resolve`, `queue`) and `<sha7>`
@@ -205,9 +239,10 @@ grounded in what the interview found:
   already isolates the external system. When the safe path is a dry-run or
   test mode, verify what it actually skips by observing files, network, and
   git refs, rather than trusting its name. **Redact what evidence may carry**:
-  never capture the credential-entry step itself, and strip `Authorization`,
-  `Set-Cookie`, and token fields from saved response bodies and transcripts —
-  evidence is read by people and agents long after the run.
+  never capture the credential-entry step itself (Drive's sign-in rule says
+  how), and strip `Authorization`, `Set-Cookie`, and token fields from saved
+  response bodies and transcripts — evidence is read by people and agents
+  long after the run.
 - **Cleanup.** Tear down what the run created: read the pid file Launch
   wrote, confirm each pid is still the process you started, kill those, and
   remove the file. Never kill by process name or port. Cleanup removes
@@ -266,8 +301,9 @@ lists others. The map is the repo's maintained verification source.
 ## 4. Prove the generated skill before handing it over
 
 Run its own instructions end to end once: launch, doctor, sign in as one
-persona, drive **one** mapped feature (one is enough — the map exists so later
-runs cover the rest), capture evidence, clean up. After cleanup confirm the
+persona through the sign-in form, drive **one** mapped feature (one is
+enough — the map exists so later runs cover the rest), capture evidence,
+clean up. After cleanup confirm the
 evidence still exists at its named location; a cleanup that eats the proof
 fails this step. Fix what fails, and run the generated cleanup after every
 failed iteration too, so broken attempts don't strand processes and ports.
@@ -282,7 +318,8 @@ covers them.
 Report: where the skill lives, the personas found, the features mapped (and
 the user-facing surfaces you saw but didn't map yet), the feature you drove and
 where its evidence is, and anything the repo made unprovable (no seed for a
-state, no way to isolate instances). Tell the user the review toolkit now
+state, no way to isolate instances, a sign-in path with no real route to the
+end locally, and the closest path the skill drives instead). Tell the user the review toolkit now
 consumes the skill — `resolve-review` drives touched features after its
 fixes, `review-pr` uses the recipes on owned checkouts, and loops built on
 them (a PR queue) drive the rest of a change's reach — and that a refresh run
@@ -316,10 +353,12 @@ keep it out of the corrections).
    last refresh) for user-facing surfaces missing from the map — a concrete
    source path is required before calling one missing. Check the seed for
    personas added or removed since the map was written. Re-read the skill's
-   own Launch, Doctor, and Cleanup against section 2's contract — pid file
-   and runtime state in the git dir, bounded wait, the fresh-worktree setup
-   step, derived identifiers sanitized and printed by Doctor, Doctor's
-   launched-from-this-commit and edits-reach-the-instance checks — a
+   own Launch, Doctor, Cleanup, and journeys against section 2's contract —
+   pid file and runtime state in the git dir, bounded wait, the fresh-worktree
+   setup step, derived identifiers sanitized and printed by Doctor, Doctor's
+   launched-from-this-commit and edits-reach-the-instance checks, journeys
+   that take their URLs from the driver and sign in through the real form
+   rather than a test route — a
    section written before a contract rule existed is harness drift, fixed
    under the helpers rule (field: a generated Launch kept deriving a
    deployment name from the raw checkout path after the generator learned to
@@ -349,7 +388,10 @@ keep it out of the corrections).
 - **Executable as written.** No placeholders survive into the generated
   skill; every command, selector, and path came from this repo.
 - **Credentials by reference.** The skill names the seed file and key that
-  holds a persona's login; it never contains the value.
+  holds a persona's login; it never contains the value, and neither does
+  any screenshot, trace, log, error, or transcript a run leaves.
+- **Sign in the way users do.** Every journey signs in through the app's
+  real sign-in form; test routes set personas up, never sign them in.
 - **Never weaken a journey to make it pass.** A failed journey with its reason
   in Gotchas is the honest output.
 - **Stop what you start.** Every instance the generator or the generated

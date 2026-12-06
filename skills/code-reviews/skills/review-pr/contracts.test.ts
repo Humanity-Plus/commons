@@ -224,3 +224,23 @@ test("check-clean's tree comparison is described as status and content wherever 
     expect(text, rel).toMatch(/compares the tree before and after[^.]*content/);
   }
 });
+
+// A journey proves sign-in only when it signs in the way a user does. Generated
+// skills used to allow dev-only test routes for sign-in, which keep passing
+// while the real sign-in is broken. No doc may state that replaced contract.
+test("journeys sign in through the real form, and no doc keeps test-route sign-in", () => {
+  const text = flat(generator);
+  expect(text).toContain("**Sign in the way a user does**: fill the app's real sign-in form and submit it.");
+  expect(text).toContain("**Sign in the way users do.**");
+  const replaced = /dev-only test sign-in|the test sign-in works|agents can't sign in themselves/i;
+  for (const rel of [
+    "create-verify-skill/SKILL.md",
+    "resolve-review/SKILL.md",
+    "review-pr/SKILL.md",
+    "review-pr/README.md",
+    "review-pr/REVIEW.worked-example.md",
+    "../README.md",
+  ]) {
+    expect(flat(read(rel)), rel).not.toMatch(replaced);
+  }
+});

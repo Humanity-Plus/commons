@@ -91,9 +91,10 @@ Performance, Tests (Vitest + convex-test + Testing Library).
   (jsdom pragma + Testing Library). No E2E yet — flag gaps as informational.
 - Versioning is fully automated by release tooling; squash-merge PR titles are the
   changelog input.
-- The app is auth-gated and agents can't sign in themselves, so browser-verification
-  gaps may be explicitly declared in PRs — treat a declared gap as context, not a
-  finding.
+- The app is auth-gated. Agents sign in through the same sign-in form users do, as
+  the seeded personas the repo's verify skill names, so a PR that declares a
+  browser-verification gap needs a reason the verify skill can't drive the feature;
+  a declared gap with that reason is context, not a finding.
 
 ## Style
 

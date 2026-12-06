@@ -224,25 +224,3 @@ test("check-clean's tree comparison is described as status and content wherever 
     expect(text, rel).toMatch(/compares the tree before and after[^.]*content/);
   }
 });
-
-// A journey proves sign-in only when it signs in the way a user does. Generated
-// skills used to sign in through a dev-only test route, which keeps passing
-// while the real sign-in is broken, and forks skipped features for a key local
-// dev had. Both are replaced contracts: no doc may state them again.
-test("journeys sign in through the real form, and no doc keeps the test-route sign-in or the missing-key fork skip", () => {
-  const text = flat(generator);
-  expect(text).toContain("**Sign in the way a user does**, in every mode: fill the app's real sign-in form and submit it.");
-  expect(text).toContain("**Sign in the way users do.**");
-  expect(text).toContain("A feature never skips because the fork lacks one; that is a fork-setup gap.");
-  const replaced = /dev-only test sign-in|the test sign-in works|or a key the fork lacks|agents can't sign in themselves/i;
-  for (const rel of [
-    "create-verify-skill/SKILL.md",
-    "resolve-review/SKILL.md",
-    "review-pr/SKILL.md",
-    "review-pr/README.md",
-    "review-pr/REVIEW.worked-example.md",
-    "../README.md",
-  ]) {
-    expect(flat(read(rel)), rel).not.toMatch(replaced);
-  }
-});

@@ -110,8 +110,7 @@ you every skill twice.
   (from `create-verify-skill`), reviews and fixes on your own checkouts use it
   without asking: it builds, seeds, and starts the app (in a Skegmada fork,
   a dev environment that already runs the app, it drives that app instead)
-  and signs in as seeded test personas through the app's own sign-in form, the way a
-  user does. Generated skills are written to run only against a local or
+  and signs in as seeded test personas. Generated skills are written to run only against a local or
   disposable instance, never a shared, staging, or production deployment, and
   the verify skill never runs on anyone else's PR.
 - **Your change, when you pass `interrogate`:** adversaries execute it in

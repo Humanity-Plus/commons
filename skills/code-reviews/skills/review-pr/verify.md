@@ -62,11 +62,14 @@ You may also be given a **repository review context** (trusted repo facts) and a
      your note — the orchestrator greps your quote exactly as it greps an
      escalation's. An unquoted novel claim does not support a verdict.
    - **For `conventions` findings specifically:** confirm the cited `rule` actually
-     exists in the repo's convention docs *and* the factual claim holds (e.g. `wc -l`
-     really exceeds the stated size limit; the "duplicated" block really repeats).
-     `conventions` findings whose cited rules aren't in the docs — or that only restate
-     a generic style opinion — are **refuted**; this is a key false-positive killer for
-     that lens.
+     exists in the repo's written rules (`REVIEW.md`, `AGENTS.md`/`CLAUDE.md`,
+     `docs/conventions/**`, `.cursor/rules/**`) — or, for a `Precedent` or smell
+     finding, that the named sibling really uses the pattern or the Fowler smell
+     applies without contradicting repo docs — *and* confirm the factual claim holds
+     (e.g. `wc -l` really exceeds the stated size limit; the "duplicated" block really
+     repeats). `conventions` findings whose cited rules aren't in those sources — or
+     that only restate a generic style opinion — are **refuted**; this is a key
+     false-positive killer for that lens.
    - **For `blast-radius` findings specifically:** the claim is about *reach*, so
      confirm the reach exists — grep the hidden reader, open the flag's evaluation
      site and its default, read the library file at the lockfile version. A reader

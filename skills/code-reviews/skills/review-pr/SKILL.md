@@ -1804,9 +1804,9 @@ chunking of the report into comments. It:
 - Reads the PR's files listing to learn which `(file, line)` pairs GitHub will
   accept inline comments on (unlike `gh pr diff`, which GitHub refuses past
   20,000 lines, it works at any size), posts each anchorable finding as an
-  **inline comment at its `file:line`**, and folds the rest (no file, `line: 0`, or outside the diff —
-  preflight, deps, test gaps) into the **review body**, grouped by section in
-  collapsible `<details>` blocks.
+  **inline comment at its `file:line`**, and folds the rest (no file,
+  `line: 0`, or outside the diff — preflight, deps, test gaps) into the
+  **review body**, grouped by section in collapsible `<details>` blocks.
 - Degrades the rich HTML+Markdown finding content to GitHub-flavored markdown:
   SVG diagrams are dropped with a pointer to the full report, layout `div`s are
   unwrapped so inner markdown still renders, and backticked `path:line` refs become

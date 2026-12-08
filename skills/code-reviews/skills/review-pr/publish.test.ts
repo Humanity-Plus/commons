@@ -219,7 +219,7 @@ const DIFF = `diff --git a/src/pay/charge.ts b/src/pay/charge.ts
 index 111..222 100644
 --- a/src/pay/charge.ts
 +++ b/src/pay/charge.ts
-@@ -10,4 +10,5 @@ export function charge() {
+@@ -10,3 +10,4 @@ export function charge() {
  const amount = 1;
 -const old = stripe.captureIntent(id);
 +const fresh = stripe.capturePaymentIntent(id);
@@ -243,10 +243,29 @@ test("parseDiffAnchors: added + context lines on the new side are commentable", 
   expect(anchors.has("README.md")).toBe(false);
 });
 
+test("parseDiffAnchors: header-like lines inside a hunk are content, and a bare @@ count means one line", () => {
+  const diff = [
+    "diff --git a/notes.md b/notes.md",
+    "--- a/notes.md",
+    "+++ b/notes.md",
+    "@@ -1,2 +1,4 @@",
+    " # Notes",
+    "+++ counter",
+    "+diff --git is prose here",
+    " end",
+    "@@ -9 +11 @@",
+    "-old",
+    "+new",
+  ].join("\n");
+  const anchors = parseDiffAnchors(diff);
+  expect([...anchors.keys()]).toEqual(["notes.md"]);
+  expect([...anchors.get("notes.md")!].sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 11]);
+});
+
 test("anchorsFromFileListing: anchors each patched file, skips files GitHub sent no patch for", () => {
   const listing = [
-    { filename: "src/pay/charge.ts", patch: "@@ -10,4 +10,5 @@ export function charge() {\n const amount = 1;\n-const old = stripe.captureIntent(id);\n+const fresh = stripe.capturePaymentIntent(id);\n+log(fresh);\n return fresh;" },
-    { filename: "src/pay/refund.ts", patch: "@@ -0,0 +1,2 @@\n+export const refund = 1;\n+export const void_ = 2;" },
+    { filename: "src/pay/charge.ts", patch: "@@ -10,3 +10,4 @@ export function charge() {\n const amount = 1;\n-const old = stripe.captureIntent(id);\n+const fresh = stripe.capturePaymentIntent(id);\n+log(fresh);\n return fresh;" },
+    { filename: "docs/release notes.md", patch: "@@ -0,0 +1,3 @@\n+# Notes\n+++ counter\n+diff --git is prose here" },
     { filename: "README.md", patch: "@@ -1,2 +0,0 @@\n-# gone\n-bye" },
     { filename: "docs/huge.json", patch: null },
     { filename: "assets/logo.png" },
@@ -254,9 +273,9 @@ test("anchorsFromFileListing: anchors each patched file, skips files GitHub sent
     .map((file) => JSON.stringify(file))
     .join("\n");
   const anchors = anchorsFromFileListing(`${listing}\n`);
-  expect([...anchors.keys()].sort()).toEqual(["src/pay/charge.ts", "src/pay/refund.ts"]);
+  expect([...anchors.keys()].sort()).toEqual(["docs/release notes.md", "src/pay/charge.ts"]);
   expect([...anchors.get("src/pay/charge.ts")!].sort((a, b) => a - b)).toEqual([10, 11, 12, 13]);
-  expect([...anchors.get("src/pay/refund.ts")!].sort((a, b) => a - b)).toEqual([1, 2]);
+  expect([...anchors.get("docs/release notes.md")!].sort((a, b) => a - b)).toEqual([1, 2, 3]);
   expect(anchorsFromFileListing("").size).toBe(0);
 });
 

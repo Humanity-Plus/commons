@@ -240,35 +240,44 @@ export function parseDiffAnchors(diff: string): Map<string, Set<number>> {
   const map = new Map<string, Set<number>>();
   let path = "";
   let newLine = 0;
-  let inHunk = false;
+  // Lines still owed to the current hunk, from its @@ header. Inside a hunk an
+  // added line can read "+++ x" or "diff --git", so headers count only outside.
+  let oldLeft = 0;
+  let newLeft = 0;
   const add = () => {
+    if (!path) return;
     if (!map.has(path)) map.set(path, new Set());
     map.get(path)!.add(newLine);
   };
   for (const line of diff.split("\n")) {
+    if (oldLeft > 0 || newLeft > 0) {
+      if (line.startsWith("\\")) continue; // "\ No newline at end of file"
+      if (line.startsWith("-")) {
+        oldLeft--; // old side only — not RIGHT-commentable
+        continue;
+      }
+      // "+" (added) and " " / "" (context) both exist on the new side.
+      add();
+      newLine++;
+      newLeft--;
+      if (!line.startsWith("+")) oldLeft--;
+      continue;
+    }
     if (line.startsWith("diff --git ")) {
-      inHunk = false;
       path = "";
       continue;
     }
     if (line.startsWith("+++ ")) {
       const p = line.slice(4).trim();
       path = p === "/dev/null" ? "" : p.startsWith("b/") ? p.slice(2) : p;
-      inHunk = false;
       continue;
     }
-    const h = line.match(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
+    const h = line.match(/^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/);
     if (h) {
-      newLine = parseInt(h[1], 10);
-      inHunk = true;
-      continue;
+      oldLeft = h[1] === undefined ? 1 : parseInt(h[1], 10);
+      newLine = parseInt(h[2], 10);
+      newLeft = h[3] === undefined ? 1 : parseInt(h[3], 10);
     }
-    if (!inHunk || !path) continue;
-    if (line.startsWith("\\")) continue; // "\ No newline at end of file"
-    if (line.startsWith("-")) continue; // old side only — not RIGHT-commentable
-    // "+" (added) and " " / "" (context) both exist on the new side.
-    add();
-    newLine++;
   }
   return map;
 }

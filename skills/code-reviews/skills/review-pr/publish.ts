@@ -42,8 +42,10 @@
  *   --dry-run            Print the review payload instead of posting.
  *
  * What it does:
- *   1. Parses `gh pr diff` to learn which (file, line) pairs are commentable —
- *      GitHub only accepts inline review comments on lines present in the diff.
+ *   1. Reads the PR's files listing to learn which (file, line) pairs are
+ *      commentable — GitHub only accepts inline review comments on lines present
+ *      in the diff. The listing works on diffs GitHub refuses to serve whole
+ *      (`gh pr diff` stops at 20,000 lines); --body-only skips it.
  *   2. Splits findings: anchored ones become inline comments at file:line; the
  *      rest (no file, line 0, or outside the diff) are grouped by section in the
  *      review body.
@@ -269,6 +271,21 @@ export function parseDiffAnchors(diff: string): Map<string, Set<number>> {
     newLine++;
   }
   return map;
+}
+
+// The PR's files listing (`gh api --paginate repos/<repo>/pulls/<n>/files --jq
+// '.[] | {filename, patch}'`, one JSON object per line) carries each file's
+// hunks as `patch`. A file too large for a patch, or past the listing's
+// 3,000-file cap, has no anchors, so its findings fold into the body.
+export function anchorsFromFileListing(listing: string): Map<string, Set<number>> {
+  const diff = listing
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => JSON.parse(line) as { filename: string; patch?: string | null })
+    .filter((file) => file.patch)
+    .map(({ filename, patch }) => `diff --git a/${filename} b/${filename}\n+++ b/${filename}\n${patch}`)
+    .join("\n");
+  return parseDiffAnchors(diff);
 }
 
 // ---------- GFM degradation ----------
@@ -729,8 +746,11 @@ if (import.meta.main) {
     }
   }
 
-  const diff = await gh(["pr", "diff", pr, "--repo", repo]);
-  const anchors = parseDiffAnchors(diff);
+  const anchors = opts["body-only"]
+    ? new Map<string, Set<number>>()
+    : anchorsFromFileListing(
+        await gh(["api", "--paginate", `repos/${repo}/pulls/${pr}/files`, "--jq", ".[] | {filename, patch}"])
+      );
 
   // The posting account feeds both the self-review check and the attribution
   // footer — resolve it once, up front.

@@ -4,7 +4,7 @@ import { test, expect } from "bun:test";
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { parseDiffAnchors, toGfm, buildReview, blastRadiusLine, classesLine, checkReviewedSha, resolveEvent, checkPrMismatch, gistGuardError, reviewFooter, fmtStamp, pagesReportName, pagesGuardError } from "./publish.ts";
+import { parseDiffAnchors, anchorsFromFileListing, toGfm, buildReview, blastRadiusLine, classesLine, checkReviewedSha, resolveEvent, checkPrMismatch, gistGuardError, reviewFooter, fmtStamp, pagesReportName, pagesGuardError } from "./publish.ts";
 
 // ---- --gist visibility guard (round 19: the private-source leak vector) ----
 test("gistGuardError refuses non-public repos unless forced", () => {
@@ -60,7 +60,7 @@ function publishMain(report: unknown, ...flags: string[]) {
     env: { ...process.env, PATH: `${bin}:/usr/bin:/bin:${dirname(process.execPath)}` }, // no gh reachable: a refusal must come first
   });
   for (const dir of [dirname(file), bin]) rmSync(dir, { recursive: true, force: true });
-  return { code: r.exitCode, err: r.stderr.toString() };
+  return { code: r.exitCode, out: r.stdout.toString(), err: r.stderr.toString() };
 }
 function emptyBin() {
   const bin = mkdtempSync(join(tmpdir(), "review-pr-nogh-"));
@@ -87,7 +87,8 @@ test("publish.ts itself refuses a severity outside the enum and an off-head revi
   const bodyOnly = publishMain(mainReport({ headSha: HEAD, reviewedSha: MERGED }, " Nit "), "--body-only");
   expect(bodyOnly.err).not.toContain("the lenses read"); // --body-only gets past the refusal…
   expect(bodyOnly.err).not.toContain("is not one of"); // …and ' Nit ' was normalized, not refused…
-  expect(bodyOnly.err).toContain("gh was reached"); // …so the script went on to GitHub
+  expect(bodyOnly.code).toBe(0); // …and needs no diff: a body-only review fetches no anchors
+  expect(JSON.parse(bodyOnly.out).comments).toEqual([]);
 });
 
 test("checkPrMismatch refuses another PR's findings, allows matches and unknowns", () => {
@@ -240,6 +241,23 @@ test("parseDiffAnchors: added + context lines on the new side are commentable", 
   expect([...lines].sort((a, b) => a - b)).toEqual([10, 11, 12, 13]);
   // deleted file has no new side
   expect(anchors.has("README.md")).toBe(false);
+});
+
+test("anchorsFromFileListing: anchors each patched file, skips files GitHub sent no patch for", () => {
+  const listing = [
+    { filename: "src/pay/charge.ts", patch: "@@ -10,4 +10,5 @@ export function charge() {\n const amount = 1;\n-const old = stripe.captureIntent(id);\n+const fresh = stripe.capturePaymentIntent(id);\n+log(fresh);\n return fresh;" },
+    { filename: "src/pay/refund.ts", patch: "@@ -0,0 +1,2 @@\n+export const refund = 1;\n+export const void_ = 2;" },
+    { filename: "README.md", patch: "@@ -1,2 +0,0 @@\n-# gone\n-bye" },
+    { filename: "docs/huge.json", patch: null },
+    { filename: "assets/logo.png" },
+  ]
+    .map((file) => JSON.stringify(file))
+    .join("\n");
+  const anchors = anchorsFromFileListing(`${listing}\n`);
+  expect([...anchors.keys()].sort()).toEqual(["src/pay/charge.ts", "src/pay/refund.ts"]);
+  expect([...anchors.get("src/pay/charge.ts")!].sort((a, b) => a - b)).toEqual([10, 11, 12, 13]);
+  expect([...anchors.get("src/pay/refund.ts")!].sort((a, b) => a - b)).toEqual([1, 2]);
+  expect(anchorsFromFileListing("").size).toBe(0);
 });
 
 test("toGfm: SVG dropped, layout divs unwrapped, fenced code untouched", () => {

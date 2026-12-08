@@ -317,7 +317,7 @@ you had to); the defaults above apply.
    was meant. If the PR turns out to live in a **different repo the user has
    checked out nearby**, confirm and switch to `repo=<path>` semantics (anchor
    everything in that checkout) instead of threading absolute paths ad hoc.
-   - If the user passed a PR number/URL, set `MODE=pr`. Use `gh pr view "<ref>" --json number,title,author,baseRefName,headRefName,headRefOid,url,body` and `gh pr diff "<ref>"` for the diff. Check out the PR locally so lenses can read files — **with local git hooks neutralized**, because repos commonly install a `post-checkout` hook (husky/lefthook) that runs `bun install`/`npm install`, which is exactly the build-the-tree step the security model forbids:
+   - If the user passed a PR number/URL, set `MODE=pr`. Use `gh pr view "<ref>" --json number,title,author,baseRefName,headRefName,headRefOid,url,body` for the metadata; the diff comes from git in step 2 (`gh pr diff` fails on diffs past 20,000 lines). Check out the PR locally so lenses can read files — **with local git hooks neutralized**, because repos commonly install a `post-checkout` hook (husky/lefthook) that runs `bun install`/`npm install`, which is exactly the build-the-tree step the security model forbids:
 
      ```sh
      GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null \
@@ -1801,9 +1801,10 @@ the thing over filing about it" is this field's consumer).
 `publish.ts` turns `findings.json` into a **single real GitHub review** — no manual
 chunking of the report into comments. It:
 
-- Parses `gh pr diff` to learn which `(file, line)` pairs GitHub will accept inline
-  comments on, posts each anchorable finding as an **inline comment at its
-  `file:line`**, and folds the rest (no file, `line: 0`, or outside the diff —
+- Reads the PR's files listing to learn which `(file, line)` pairs GitHub will
+  accept inline comments on (unlike `gh pr diff`, which GitHub refuses past
+  20,000 lines, it works at any size), posts each anchorable finding as an
+  **inline comment at its `file:line`**, and folds the rest (no file, `line: 0`, or outside the diff —
   preflight, deps, test gaps) into the **review body**, grouped by section in
   collapsible `<details>` blocks.
 - Degrades the rich HTML+Markdown finding content to GitHub-flavored markdown:

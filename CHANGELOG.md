@@ -1,5 +1,13 @@
 # humanity-plus-commons
 
+## 0.6.2
+
+### Patch Changes
+
+- [#64](https://github.com/Humanity-Plus/commons/pull/64) [`be9cd3f`](https://github.com/Humanity-Plus/commons/commit/be9cd3f06e21d4792239b5286b13c584738f57a6) Thanks [@Paalt](https://github.com/Paalt)! - `review-pr`'s `publish.ts` now posts reviews on pull requests whose diff passes 20,000 lines. GitHub refuses to serve a diff that large, and the script used to stop before posting anything, even with `--body-only`. It now finds the commentable lines in the PR's files listing, which works at any size: a file GitHub sends no patch for simply gets no inline comments, and its findings go in the review body. `--body-only` no longer fetches a diff or files listing. Phase 0 of the skill now takes the review diff from git alone instead of running `gh pr diff`. The diff parser also follows each hunk's line counts, so an added line that reads like a file header (`+++ …`, `diff --git …`) no longer cuts the rest of that file's inline anchors.
+
+- [#62](https://github.com/Humanity-Plus/commons/pull/62) [`fee1c3c`](https://github.com/Humanity-Plus/commons/commit/fee1c3c737e902553d326adf55c9c87f6c553305) Thanks [@Paalt](https://github.com/Paalt)! - `create-verify-skill` now has generated verify skills sign in the way users do: every journey fills and submits the app's real sign-in form. A dev-only test route may still create personas or seed their state, but never signs one in, so a broken sign-in fails the run instead of reaching production. Credentials stay out of screenshots, traces, evidence, transcripts, and errors: a scripted helper fills the field by reference, sign-in runs in a browser context that records nothing (persisting `storageState` in the git dir), and a failed fill throws an error that names only the field because Playwright's call log quotes the filled value. Journeys also take every origin and backend URL from the driver rather than deriving hosts from a cloud deployment name. Refresh treats a journey that signs in through a test route as harness drift.
+
 ## 0.6.1
 
 ### Patch Changes

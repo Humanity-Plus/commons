@@ -128,8 +128,12 @@ confirm *how*.
 
 ## 4. Filing
 
-- Open a **real PR, not a draft**, when review bots need to run on it. Draft
-  only when the user explicitly asked for a draft.
+- Open a **draft PR (`--draft`) by default** while review-fix or iteration is
+  still ahead — repos whose CI skips draft PRs then run their full suite once
+  when the PR is marked ready for review instead of on every intermediate push.
+  Open a **real (ready) PR** when `review-fix` has already run and findings are
+  resolved (e.g. `ship-it`), when review bots need a non-draft PR, or when the
+  user explicitly asks for a ready PR.
 - One PR per concern — if the branch contains two unrelated changes, tell the
   user rather than filing a grab-bag.
 - After filing, report the PR URL. Continue into monitoring/babysitting the

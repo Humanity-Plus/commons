@@ -98,6 +98,11 @@ the code under review.
    findings below the fix threshold: file them with `review-issues`, or re-run
    with threshold `low`" instead of letting them vanish silently. Do **not** commit
    unless the user asks.
+5. **Ready a draft PR once clean.** If this branch already has an open draft PR
+   you own and every blocking and should-fix finding is resolved (and local
+   checks pass): when the user asked to push/ready the PR, push the fixes and
+   run `gh pr ready` so CI runs once on the clean head; otherwise note in your
+   report that the draft PR is ready for `gh pr ready` once pushed.
 
 If either skill is missing, tell the user to install it
 (`npx skills add Humanity-Plus/commons`) rather than doing the review or the fixes

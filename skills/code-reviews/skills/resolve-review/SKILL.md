@@ -49,7 +49,8 @@ working tree, so the boundary moves:
 - `review-report/findings.json` from a `review-pr` run (default source), **or** a set
   of findings handed to you in-session (how `/review-fix` chains a fresh review in).
 - Optional **severity threshold** (default: resolve `verified` findings at `medium`
-  and above; leave `low`/`nitpick` unless asked).
+  and above, plus `conventions` findings that cite a written rule at any severity;
+  leave the other `low`/`nitpick` findings unless asked — step 4).
 - Optional **filter** (e.g. only a feature area, only one lens, only specific ids).
 
 **Outputs**
@@ -82,8 +83,8 @@ working tree, so the boundary moves:
      sites. Fixing it means fixing **every** location, not just `file:line`; a
      location's `note` is that site's specific one-line gap/fix and takes precedence
      over the group-level `suggestion` for that site.
-   - `folded` (boolean) — beyond the review's report budget; below the default
-     threshold here too (see step 4).
+   - `folded` (boolean) — beyond the review's report budget; left out of the fix
+     set here too (see step 4).
    - `verifiedBy` — how deeply the review verified this finding; calibrate your
      re-check to it: `mechanical`/`experiment`/`documentation` mean the claim was
      settled by command output or vendor source (a light confirm suffices);
@@ -96,10 +97,20 @@ working tree, so the boundary moves:
    - `area`, `regradeNote`, `source` — context only; no effect on fixing.
 3. **Load the repo's rules** if present (`REVIEW.md`, `docs/conventions/**`, `AGENTS.md`)
    so fixes match house style — the same context `review-pr` used.
-4. **Select the set to fix**: `verified` and at/above the threshold, minus any filter.
-   Treat `folded: true` findings as below the default threshold regardless of their
-   severity — the review's arbiter already judged them outside the report budget.
-   Include them only when the user asks (e.g. "fix everything, folded included").
+4. **Select the set to fix**, minus any filter:
+   - every `verified` finding at/above the threshold (default `medium`);
+   - on the default threshold, also every `verified` `conventions` finding whose
+     `rule` cites a written rule — a doc path, not a `sibling:` precedent — at any
+     severity. Severity says how much a finding matters if it ships, not whether
+     to fix it on a branch you own: a repo whose `REVIEW.md` caps craft findings
+     at `low` keeps them from blocking a merge, and a severity-only selection
+     would then never fix a breach of the repo's own rules here.
+
+   A threshold the user names is exact: `medium` selects medium and above and
+   nothing else, `low` selects every `low` and above.
+   Leave `folded: true` findings out at any threshold, whatever their severity —
+   the review's arbiter already judged them outside the report budget. Include
+   them only when the user names them (e.g. "fix everything, folded included").
 5. **Check branch staleness yourself** — don't rely on it being threaded through:
    `git rev-list --count "$(git merge-base <base> HEAD)".."<base>"`. When the count
    is non-zero, commit-level remediation (a rebase/merge) is in play, and it
@@ -136,7 +147,8 @@ Classify each selected finding:
   result. Hand back only when blocked, saying what blocked you. If a preflight item *does* imply a code change (add a config default, guard
   a missing env read), fix that part and hand back the ops part.
 
-Order the fixable set: **severity first** (critical → high → medium), then **group by
+Order the fixable set: **severity first** (critical → high → medium → the rule-cited
+`low`/`nitpick` findings of Phase 0 step 4), then **group by
 file** so related edits land together and churn/conflicts stay low. Record the plan as
 an ordered task list (`id · file:line · one-line intent`). A finding carrying
 `classEvidence` is two tasks: its sites, then the class guard (Phase 2 step 6),
@@ -330,7 +342,8 @@ For each task, smallest blast radius first:
    outside this branch's scope (Phase 2 step 5), list each one by `file:line` in
    the hand-back — the reader has not read the code, so a sibling you do not
    name is a class that never gets fixed. Then the counts and the table.
-   For the **below-threshold leftovers** (readability, naming, soft conventions),
+   For the **below-threshold leftovers** (readability, naming, precedent
+   divergences — the `low`/`nitpick` findings no written rule backs),
    mention the review-debt lane: `/review-issues` files them as grouped,
    fingerprint-deduped tracker issues that a scheduled fixer (e.g. the `issue-fixer`
    routine) resolves later — only run it when the user asks, since creating issues

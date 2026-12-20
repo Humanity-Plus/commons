@@ -262,3 +262,20 @@ test("verify.md accepts every citation form the conventions lens writes", () => 
     expect(verify, source).toContain(source);
   }
 });
+
+// map-primitives writes each invariant with what enforces it; the primitives
+// lens reads that field and the renderer shows its result. Three files, one
+// vocabulary: a rename in any of them silently drops the "nothing enforces
+// this" signal from every report.
+test("the invariant enforcement field means the same in the map, the lens and the report", () => {
+  const map = flat(read("map-primitives/SKILL.md"));
+  const lens = flat(read("review-pr/lenses/primitives.md"));
+  const render = read("review-pr/render.ts");
+  expect(map).toContain("enforced_by: prose only");
+  expect(lens).toContain("`enforced_by: prose only`");
+  expect(map).toContain("its enforcement is **unknown**, not absent");
+  expect(lens).toContain("A plain-string entry's enforcement is unknown");
+  expect(lens).toContain("`invariantsUnenforced`");
+  expect(render).toContain("invariantsUnenforced?: string[]");
+});
+

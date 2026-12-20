@@ -88,12 +88,22 @@ seat with `intent` and `preflight`; it still answers into its own output.
      existing OrderStatus values inline instead of importing them."*).
    - `duplicates` (optional, only when `status: "duplicated"`): short list of
      what was duplicated.
-4. **Check invariants.** For each touched primitive, check its `invariants`:
+4. **Check invariants.** For each touched primitive, check its `invariants`.
+   An entry is either a plain string or `{ rule, enforced_by }`; the text you
+   quote is the string, or `rule`.
    - Put invariants the diff **plausibly breaks, weakens, or contradicts** in
-     `invariantsViolated` (and file an **Invariant break** finding).
+     `invariantsViolated` (and file an **Invariant break** finding). A diff
+     that deletes or loosens the check an entry names in `enforced_by` weakens
+     that invariant, whatever the rest of the diff does.
    - Put invariants the diff touches and **upholds** (or updates cleanly) in
      `invariantsTouched` — these render as checked/informational, never as
      false-alarm warnings.
+   - Of those, repeat in `invariantsUnenforced` every one whose entry says
+     `enforced_by: prose only`. Nothing would have failed had the diff broken
+     it, so your reading is the only check it got: read **every** changed
+     writer of that primitive against it, not only the nearest hunk, before
+     you call it upheld. A plain-string entry's enforcement is unknown — leave
+     it out of this list.
 5. **Raise drift findings** (normal Finding objects, `lens: "primitives"`):
    - **Re-declared values** — the diff writes an inline literal union, enum,
      or option list duplicating a mapped primitive's values instead of
@@ -149,6 +159,7 @@ Return the raw JSON object — no fences, no prose before or after:
         "classification": "extends",
         "files": ["convex/sharedPrds.ts", "convex/prds.ts"],
         "invariantsTouched": ["Agents may set draft/in_review but never approve."],
+        "invariantsUnenforced": ["Agents may set draft/in_review but never approve."],
         "invariantsViolated": [],
         "relatesTo": ["product", "kano-category"],
         "note": "Consolidates PRD status values into one shared definition used across every surface."

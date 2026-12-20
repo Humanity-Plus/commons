@@ -21,15 +21,18 @@ describe("plugin icon", () => {
     writeFileSync(join(plugin, ".claude-plugin/icon.png"), PNG);
     writeFileSync(join(plugin, ".claude-plugin/icon.jpg"), JPEG);
     writeFileSync(join(plugin, ".claude-plugin/svg.png"), SVG);
+    writeFileSync(join(plugin, ".claude-plugin/icon.svg"), SVG);
+    writeFileSync(join(plugin, ".claude-plugin/icon.ico"), PNG);
     writeFileSync(join(dir, "outside.png"), PNG);
     symlinkSync("../../outside.png", join(plugin, ".claude-plugin/link.png"));
   });
 
   after(() => rmSync(dir, { recursive: true, force: true }));
 
-  it("accepts a PNG or JPEG inside the plugin, whatever the root's trailing slash", () => {
+  it("accepts an image whose bytes match its extension, whatever the root's trailing slash", () => {
     assert.equal(iconError(plugin, "./.claude-plugin/icon.png"), null);
     assert.equal(iconError(plugin, "./.claude-plugin/icon.jpg"), null);
+    assert.equal(iconError(plugin, "./.claude-plugin/icon.svg"), null);
     assert.equal(iconError(`${plugin}/`, "./.claude-plugin/icon.png"), null);
   });
 
@@ -38,7 +41,11 @@ describe("plugin icon", () => {
   });
 
   it("rejects SVG bytes named .png", () => {
-    assert.match(iconError(plugin, "./.claude-plugin/svg.png"), /isn't a PNG or JPEG/);
+    assert.match(iconError(plugin, "./.claude-plugin/svg.png"), /bytes aren't a PNG image/);
+  });
+
+  it("rejects an extension the directory doesn't take", () => {
+    assert.match(iconError(plugin, "./.claude-plugin/icon.ico"), /isn't a \.png, \.jpg/);
   });
 
   it("rejects a path, absolute path, or symlink that leaves the plugin", () => {

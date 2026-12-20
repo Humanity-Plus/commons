@@ -3,19 +3,25 @@
 // its plugin.json, or a tracked doc that installs, enables, or invokes a plugin
 // the marketplace doesn't list. Release history (CHANGELOG.md, .changeset/) is
 // exempt, since it records names as they were. Also fails when a plugin.json
-// names an icon that isn't a PNG or JPEG file in the plugin, the only formats
-// the plugin directory accepts.
+// names an icon that isn't a file inside the plugin whose bytes are the image
+// type its extension names.
 
 import { execFileSync } from "node:child_process";
 import { readFileSync, realpathSync, statSync } from "node:fs";
-import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { installRef as installRefFor, namespacedSkill, readPlugins, repo } from "./plugins.mjs";
 
-const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-const JPEG = [0xff, 0xd8, 0xff];
-const startsWith = (bytes, signature) => signature.every((byte, i) => bytes[i] === byte);
-const isPngOrJpeg = (bytes) => startsWith(bytes, PNG) || startsWith(bytes, JPEG);
+const ascii = (bytes, start, end) => bytes.subarray(start, end).toString("latin1");
+// The image types Anthropic's plugin pre-submission checklist lets a plugin carry.
+const IMAGE_TYPES = {
+  ".png": (b) => ascii(b, 0, 8) === "\x89PNG\r\n\x1a\n",
+  ".jpg": (b) => ascii(b, 0, 3) === "\xff\xd8\xff",
+  ".jpeg": (b) => ascii(b, 0, 3) === "\xff\xd8\xff",
+  ".gif": (b) => ascii(b, 0, 4) === "GIF8",
+  ".webp": (b) => ascii(b, 0, 4) === "RIFF" && ascii(b, 8, 12) === "WEBP",
+  ".svg": (b) => /<svg[\s>]/.test(b.toString("utf8")),
+};
 
 const isInside = (root, path) => {
   const rel = relative(root, path);
@@ -23,8 +29,8 @@ const isInside = (root, path) => {
 };
 
 /**
- * Why a plugin.json `icon` isn't a PNG or JPEG file inside the plugin at
- * `pluginRoot`, or null. Containment is checked on real paths too, so neither
+ * Why a plugin.json `icon` isn't an image file inside the plugin at
+ * `pluginRoot`, of the type its extension names, or null. Containment is checked on real paths too, so neither
  * an absolute path nor a symlink can point the icon outside the plugin.
  */
 export function iconError(pluginRoot, icon) {
@@ -36,8 +42,10 @@ export function iconError(pluginRoot, icon) {
   if (!stat) return "which doesn't exist.";
   if (!stat.isFile()) return "which isn't a file.";
   if (!isInside(realpathSync(pluginRoot), realpathSync(iconPath))) return outside;
-  if (!isPngOrJpeg(readFileSync(iconPath))) {
-    return "which isn't a PNG or JPEG. Render it to PNG, as assets/icon-*.svg are.";
+  const isType = IMAGE_TYPES[extname(icon).toLowerCase()];
+  if (!isType) return "which isn't a .png, .jpg, .gif, .webp or .svg file.";
+  if (!isType(readFileSync(iconPath))) {
+    return `whose bytes aren't a ${extname(icon).slice(1).toUpperCase()} image. Render the source in assets/ to it, don't copy it.`;
   }
   return null;
 }

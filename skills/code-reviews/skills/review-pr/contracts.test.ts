@@ -288,6 +288,14 @@ test("an unenforced invariant means the same in the map, the lens, the report an
 // The readiness grade has one definition (lenses/grade.md) and three places
 // that must agree with it: the phase that runs it, the report shape, and the
 // two scripts that print it. The caps are the part a grader may not soften.
+test("the primitives lens classifies a new writer and a deleted guard, and lists a broken invariant once", () => {
+  const lens = flat(read("review-pr/lenses/primitives.md"));
+  // Each sentence closes a choice a live run of the lens had to make on its own.
+  expect(lens).toContain("A new writer in a file outside `sources` (step 1's exception) is `composes` too");
+  expect(lens).toContain("a test or guard deleted or loosened");
+  expect(lens).toContain("one you put in `invariantsViolated` goes in no other list");
+});
+
 test("the readiness grade is defined once and its caps, shape and readers agree", () => {
   const raw = consumers["review-pr"];
   const pr = flat(raw);

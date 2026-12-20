@@ -65,11 +65,14 @@ seat with `intent` and `preflight`; it still answers into its own output.
    new or changed writer against its invariants.
 2. **Classify each touched primitive** — one word, Kent C. Dodds' scale:
    - `composes` — the diff *uses* the primitive (reuses its existing
-     constants/validators/components/tools) without changing its declaration
-     or behavior. Lowest risk.
-   - `extends` — a declaration in its `sources` changes: values added or
-     removed, lifecycle altered, validator or stored shape changed, a verb's
-     semantics changed. Medium risk.
+     constants/validators/components/tools) without changing anything in its
+     `sources`. A new writer in a file outside `sources` (step 1's exception)
+     is `composes` too: the primitive's own definition did not change, and
+     step 4 is where that writer gets read. Lowest risk.
+   - `extends` — something in its `sources` changes: values added or
+     removed, lifecycle altered, validator or stored shape changed, a verb
+     added or its semantics changed, a test or guard deleted or loosened.
+     Medium risk.
    - `adds` — the diff introduces a **new primitive-shaped concept not in the
      base map**: a new shared enum/constant module, entity/table, named
      lifecycle, API verb, callable tool, or guard. Highest risk — in an
@@ -106,7 +109,8 @@ seat with `intent` and `preflight`; it still answers into its own output.
    - Put invariants the diff could have broken and **upholds** (or updates
      cleanly) in `invariantsTouched` — these render as checked/informational,
      never as false-alarm warnings. An invariant the changed code has no
-     bearing on goes in neither list.
+     bearing on goes in neither list, and one you put in `invariantsViolated`
+     goes in no other list: the report would print it as broken and as upheld.
    - Of the upheld ones, repeat in `invariantsUnenforced` — the same string, character
      for character — every one the base map lists under the primitive's
      `unenforced` key. Nothing would have failed had the diff broken it, so

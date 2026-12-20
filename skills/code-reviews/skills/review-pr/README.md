@@ -423,6 +423,10 @@ lens reads it from the base branch and cites it rule by rule. Keep one if it
 serves you. We no longer start there, because a rule a check enforces does not
 depend on anyone reading it, and the table shows which rules still do.
 
+A repo whose rules are already prose gets to this layout with
+[`/harden-rules`](../harden-rules/README.md): it gives every rule one of
+these homes and proves, on a planted breach of each, that none was lost.
+
 ## Stack-aware review (dependent / stacked PRs)
 
 Reviewing a PR in isolation can flag a defect as must-fix when a PR **stacked on top**

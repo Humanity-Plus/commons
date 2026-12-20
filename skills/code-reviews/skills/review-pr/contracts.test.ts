@@ -6,6 +6,7 @@
 import { test, expect } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { DESTINATIONS } from "../harden-rules/check-ledger";
 
 const skills = join(import.meta.dir, "..");
 const read = (p: string) => readFileSync(join(skills, p), "utf8");
@@ -92,13 +93,40 @@ test("the class mark and the rule-table tokens are one text across producers and
   expect(read("review-pr/publish.ts")).toContain("classEvidence?: string");
   expect(flat(consumers["resolve-review"])).toContain("`classEvidence` (string)");
   expect(read("fix-the-class/SKILL.md")).toContain("`classEvidence`");
-  // the rule table review-pr reads and fix-the-class/resolve-review write: one
-  // heading, one column name, one prose-only token
+  // the rule table review-pr reads and fix-the-class/resolve-review/harden-rules
+  // write: one heading, one column name, one prose-only token
   for (const token of ["## Rules and what enforces them", "Enforced by", "`prose only`"]) {
-    for (const rel of ["fix-the-class/SKILL.md", "review-pr/SKILL.md", "resolve-review/SKILL.md"]) {
+    for (const rel of ["fix-the-class/SKILL.md", "review-pr/SKILL.md", "resolve-review/SKILL.md", "harden-rules/SKILL.md"]) {
       expect(flat(read(rel)), `${rel} lacks ${token}`).toContain(token);
     }
   }
+});
+
+// harden-rules is a loop over fix-the-class and a gate script: the entry point
+// it sends an agent to must exist there, and the destinations and the severity
+// band its prose teaches must be the ones the script accepts.
+test("harden-rules names fix-the-class's entry point, and its prose and its gate agree", () => {
+  const skill = flat(read("harden-rules/SKILL.md"));
+  expect(skill).toContain("entering as *a rule from a harden-rules ledger*");
+  expect(flat(read("fix-the-class/SKILL.md"))).toContain("**A rule from a `harden-rules` ledger.**");
+  const taught = [...read("harden-rules/SKILL.md").matchAll(/^\| `([a-z ]+)` \|/gm)].map((row) => row[1]);
+  expect(taught).toEqual([...DESTINATIONS]);
+  // every key the gate reads on a proof is one the prose shows on a row
+  const gate = read("harden-rules/check-ledger.ts");
+  const proofKeys = [...new Set([...gate.matchAll(/\b(?:proof|run)\.([a-z]+)/g)].map((use) => use[1]))].sort();
+  expect(proofKeys).toEqual(["clean", "command", "exit", "lens", "plant", "reported", "severity"]);
+  for (const key of proofKeys) expect(skill).toContain(`"${key}":`);
+  // a hard rule is one the lens grades where review-pr marks a class
+  const band = "`medium` or higher";
+  expect(skill).toContain(band);
+  expect(flat(consumers["review-pr"])).toContain(`**${band}**`);
+  expect(gate).toContain('new Set(["medium", "high", "critical"])');
+  expect(gate).toContain("Rules and what enforces them");
+  // the flag step 5 passes is one the gate takes, and the README shows it
+  // (field: the gate passed a tip that still held the old prose, reading only the base)
+  expect(read("harden-rules/SKILL.md")).toContain("check-ledger.ts review-report/rules-ledger.json --shipped <the rule-files commit>");
+  expect(gate).toContain('args.indexOf("--shipped")');
+  expect(read("harden-rules/README.md")).toContain("check-ledger.ts [ledger] [--shipped <commit>]");
 });
 
 // Gate selection is one rule: CI's set, each gate shown to cover the changed

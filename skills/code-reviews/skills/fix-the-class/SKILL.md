@@ -24,7 +24,7 @@ opened, copies the nearest example, and takes the shortest path that compiles.
 Design the repo so a change that looks right from one file is right for the
 whole repo.
 
-Three entry points, same procedure:
+Four entry points, same procedure:
 
 - **One correction, just now.** Fix the mistake, then run steps 1 to 4 for its
   class only. The correction is the first piece of evidence; the second is
@@ -41,6 +41,10 @@ Three entry points, same procedure:
   "one class per commit" reads "one class per discrete change" there. Step 1
   is already done: the finding is the evidence. An architecture move is
   reported for its own PR, never applied from a review.
+- **A rule from a `harden-rules` ledger.** Steps 2 to 4 for that rule. Step 1
+  is done: a rule that is only prose is a class waiting to repeat, and the
+  ledger row is its evidence. A rule nobody has broken yet has no past
+  instance, so step 3's proof runs on a planted one.
 
 ## 1. Find the mistake classes
 

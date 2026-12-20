@@ -246,11 +246,19 @@ test("journeys sign in through the real form, and no doc keeps test-route sign-i
 });
 
 // Repos that keep judgment-only rules in REVIEW.md instead of docs/conventions/
-// still feed the conventions lens; verify.md must accept REVIEW.md citations
-// alongside convention docs rather than refuting them as missing from docs/.
-test("verify.md accepts REVIEW.md alongside convention docs for conventions findings", () => {
+// still feed the conventions lens; verify.md must accept every citation the
+// lens may write rather than refuting one as missing from docs/.
+test("verify.md accepts every citation form the conventions lens writes", () => {
   const verify = flat(read("review-pr/verify.md"));
-  expect(verify).toContain("`REVIEW.md`");
-  expect(verify).toContain("`docs/conventions/**`");
-  expect(verify).toContain("`AGENTS.md`/`CLAUDE.md`");
+  for (const source of [
+    "`REVIEW.md`",
+    "`AGENTS.md`/`CLAUDE.md`",
+    "`docs/conventions/**`",
+    "`.cursor/rules/**`",
+    "any other doc the orchestrator passed it",
+    "a `Precedent` finding (`sibling: …`)",
+    "a smell finding (`Fowler, …`)",
+  ]) {
+    expect(verify, source).toContain(source);
+  }
 });

@@ -1,8 +1,8 @@
 ---
 name: harden-rules
 description: >
-  Invoke as /harden-rules to replace a repo's rule prose (AGENTS.md,
-  CLAUDE.md, REVIEW.md, docs/conventions, .cursor/rules) with executable
+  Use when asked to replace a repo's rule prose (AGENTS.md, CLAUDE.md,
+  REVIEW.md, docs/conventions, .cursor/rules) with executable
   guards and prove nothing was lost on the way. Every claim in the old text
   goes into a ledger with one destination: a guard written with
   fix-the-class, a `prose only` row in the rules table, a deletion, or left
@@ -11,8 +11,7 @@ description: >
   conventions lens twice. A script reads the ledger and the old prose is
   deleted only when it passes. Run it when reviews keep marking the same rule
   as resting on prose, or when more than ten rules do. Rewrites the repo's
-  agent instructions, so explicit invocation only.
-disable-model-invocation: true
+  agent instructions, so run it only when the user asks for it.
 ---
 
 # Harden rules
@@ -148,10 +147,9 @@ to ship yet). At this point it should report only
 **`guard` rows:** a rule an existing check already enforces needs no new
 guard: add its row to the rules table, naming the check as it runs today, a
 job that runs only in CI included. For every other `guard` row, read
-`<fix-the-class-skill-dir>/SKILL.md`, the skill
-installed beside this one (it is slash-only, so you read the file rather than
-invoke it), and follow it for each row, entering as *a rule from a
-harden-rules ledger*. Where it asks to see a guard red, plant the violation
+`<fix-the-class-skill-dir>/SKILL.md`, the skill installed beside this one,
+and follow it for each row, entering as *a rule from a harden-rules
+ledger*. Where it asks to see a guard red, plant the violation
 in your checkout, run the check, and take the plant out before the guard's
 commit: a guard does not read the rule files, so it needs no scratch
 worktree. Do not improvise a shorter version: its ladder, its

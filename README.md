@@ -189,7 +189,7 @@ settles the thread; and ends with one next step.
 
 ### Design systems
 
-**[naming-tokens](skills/design-systems/naming-tokens/SKILL.md)**
+**[naming-tokens](skills/design-systems/skills/naming-tokens/SKILL.md)**
 Names and structures design tokens across primitive, semantic, and component layers
 so names stay clear, stable, and maintainable as the system grows.
 

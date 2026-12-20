@@ -61,12 +61,22 @@ You may also be given a **repository review context** (trusted repo facts) and a
      catches this and returns null"), quote the exact line that establishes it in
      your note — the orchestrator greps your quote exactly as it greps an
      escalation's. An unquoted novel claim does not support a verdict.
-   - **For `conventions` findings specifically:** confirm the cited `rule` actually
-     exists in the repo's convention docs *and* the factual claim holds (e.g. `wc -l`
-     really exceeds the stated size limit; the "duplicated" block really repeats).
-     `conventions` findings whose cited rules aren't in the docs — or that only restate
-     a generic style opinion — are **refuted**; this is a key false-positive killer for
-     that lens.
+   - **For `conventions` findings specifically:** confirm that what the `rule`
+     cites actually exists *and* that the factual claim holds (e.g. `wc -l` really
+     exceeds the stated size limit; the "duplicated" block really repeats). What
+     to confirm depends on the citation:
+     - a **written rule** — the rule is in the file it names, one of the docs the
+       lens was handed: `REVIEW.md`, `AGENTS.md`/`CLAUDE.md`, `docs/conventions/**`,
+       `.cursor/rules/**`, or any other doc the orchestrator passed it;
+     - a `Precedent` finding (`sibling: …`) — the named sibling really uses the
+       pattern;
+     - a smell finding (`Fowler, …`) — the smell applies, and no repo doc endorses
+       what it flags.
+
+     A finding whose citation fails its check — the rule is not in the file, the
+     sibling does not use the pattern, the smell does not apply — or that only
+     restates a generic style opinion is **refuted**; this is a key
+     false-positive killer for that lens.
    - **For `blast-radius` findings specifically:** the claim is about *reach*, so
      confirm the reach exists — grep the hidden reader, open the flag's evaluation
      site and its default, read the library file at the lockfile version. A reader

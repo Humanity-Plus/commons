@@ -28,8 +28,8 @@ The transcript is the primary source. Read it for:
   handoff's continuation prompt, is the agent restating the plan, and it can
   drop steps. You can tell one by its shape: it summarises earlier work and
   lists what to do next, often naming the thread it came from. The user's
-  ask is then in that earlier thread: read its history if the host can,
-  otherwise say the original ask is unavailable. When the agent narrowed or
+  ask is then earlier in this thread or in that one: read its history if
+  the host can, otherwise say the original ask is unavailable. When the agent narrowed or
   skipped part of the ask on its own, the ask still stands, and the report
   names what was left out.
 - **Decisions that shape what's left.** Choices the user made or approved,
@@ -86,15 +86,13 @@ each one again before repeating it.
 
 Then call it: the work is **done** when the latest ask landed in full,
 nothing from step 1 still waits on the user, such as a question they never
-answered, and nothing the thread touched is at risk. In full means every PR
+answered, and the thread lost no one else's work. In full means every PR
 it needed merged (or the default branch no longer has the problem), every
 step it named actually ran (a review, a deploy), and any part the thread
 didn't do was dropped by the user or is tracked in an issue or task the
-report links. An item you didn't check is not done. At risk means a file
-outside the repo that is the only record of the work, or work of others
-that the thread lost. The thread's closing summary is a claim like any
-other: check it against the work.
-Otherwise it is **open**. Call it done only on clear evidence. A borderline
+report links. An item you didn't check is not done. The thread's closing
+summary is a claim like any other: check it against the work. Otherwise it
+is **open**. Call it done only on clear evidence. A borderline
 case stays open, and the report names the doubt.
 
 ## 3. Do the follow-ups that need no judgment
@@ -175,9 +173,8 @@ logs and no play-by-play, and under about 120 words:
 - **Where it stands:** the branch and PR link, what's built, live CI and
   review state, uncommitted work, processes, watches, and tasks still
   running (PID and port for a process), and how far the default branch has
-  moved. When step 2 found anything at risk, name it here: the path of a
-  file that is the only record of the work, or the other session's work
-  that was lost.
+  moved. Name the path of any file outside the repo that is the only record
+  of what's left, and any work of another session's that the thread lost.
 - **Cleaned up:** the follow-ups done in step 3. Leave the line out if there
   were none.
 - **Waiting on:** you (quote the unanswered question, or name the decision

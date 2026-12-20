@@ -6,11 +6,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sanitizeHtml, renderInline, renderRich, page, validateReport, normalizeReport } from "./render.ts";
 
-// ---- structural validation (the round-13 "undefined · undefined confidence" fix) ----
+// ---- structural validation (the round-13 "undefined" verdict header fix) ----
 test("validateReport rejects malformed-but-present shapes", () => {
   // the exact field-reported mistake: flat verdict + wrong meta type pass silently
   expect(validateReport({ verdict: "request-changes" }).join(" ")).toContain("verdict must be an object");
-  expect(validateReport({ verdict: { confidence: "high" } }).join(" ")).toContain("verdict.decision is missing");
+  expect(validateReport({ verdict: { summary: "s" } }).join(" ")).toContain("verdict.decision is missing");
   expect(validateReport({ findings: { a: 1 } }).join(" ")).toContain("findings must be an array");
   expect(validateReport({ triage: { groups: "src" } }).join(" ")).toContain("triage");
   expect(validateReport("not a report").join(" ")).toContain("report root");
@@ -21,7 +21,7 @@ test("validateReport accepts valid reports and genuinely absent sections", () =>
   expect(
     validateReport({
       meta: { title: "t" },
-      verdict: { decision: "comment", confidence: "high", summary: "ok" },
+      verdict: { decision: "comment", summary: "ok" },
       triage: { groups: [], skipped: [] },
       findings: [],
     })
@@ -136,7 +136,7 @@ test("safe HTML + SVG diagrams survive", () => {
 test("conventions scorecard + section render with cited rule", () => {
   const html = page({
     meta: { mode: "local", title: "t", base: "main", head: "feat", filesChanged: 1, additions: 1, deletions: 0 },
-    verdict: { decision: "comment", confidence: "high", summary: "ok" },
+    verdict: { decision: "comment", summary: "ok" },
     triage: { groups: [], skipped: [] },
     scorecard: [
       { area: "React", status: "warn", note: "One oversized file.", findingIds: ["conventions-1"] },
@@ -168,7 +168,7 @@ test("conventions scorecard + section render with cited rule", () => {
 test("scorecard card is omitted when no scorecard is provided", () => {
   const html = page({
     meta: { mode: "local", title: "t", base: "main", head: "feat", filesChanged: 0, additions: 0, deletions: 0 },
-    verdict: { decision: "approve", confidence: "high", summary: "clean" },
+    verdict: { decision: "approve", summary: "clean" },
     triage: { groups: [], skipped: [] },
     findings: [],
   } as any);
@@ -192,7 +192,7 @@ test("hostile HTML in a scorecard note / finding.rule is sanitized", () => {
   // And end-to-end: the same payloads must not surface as live markup in the page.
   const html = page({
     meta: { mode: "local", title: "t", base: "main", head: "feat", filesChanged: 1, additions: 1, deletions: 0 },
-    verdict: { decision: "comment", confidence: "high", summary: "ok" },
+    verdict: { decision: "comment", summary: "ok" },
     triage: { groups: [], skipped: [] },
     scorecard: [{ area: "React", status: "warn", note: `<img src=x onerror=alert(2)>note ok` }],
     findings: [],
@@ -208,7 +208,7 @@ test("hostile HTML in a scorecard note / finding.rule is sanitized", () => {
 const baseReport = (over: Record<string, unknown> = {}) =>
   ({
     meta: { mode: "local", title: "t", base: "main", head: "feat", filesChanged: 1, additions: 1, deletions: 0 },
-    verdict: { decision: "comment", confidence: "high", summary: "ok" },
+    verdict: { decision: "comment", summary: "ok" },
     triage: { groups: [], skipped: [] },
     findings: [],
     ...over,
@@ -397,7 +397,7 @@ test("default path: none of the new sections/chips render when the fields are ab
 test("scorecardCard falls back to SCORE.na for a malformed status", () => {
   const html = page({
     meta: { mode: "local", title: "t", base: "main", head: "feat", filesChanged: 0, additions: 0, deletions: 0 },
-    verdict: { decision: "comment", confidence: "high", summary: "ok" },
+    verdict: { decision: "comment", summary: "ok" },
     triage: { groups: [], skipped: [] },
     scorecard: [{ area: "Mystery", status: "bogus", note: "unknown status" } as any],
     findings: [],
@@ -411,7 +411,7 @@ test("scorecardCard falls back to SCORE.na for a malformed status", () => {
 // ---- system change (primitives lens) ----
 const scReport = {
   meta: { title: "t" },
-  verdict: { decision: "comment", confidence: "high", summary: "ok" },
+  verdict: { decision: "comment", summary: "ok" },
   triage: { groups: [], skipped: [] },
   findings: [],
   systemChange: {
@@ -452,7 +452,7 @@ test("systemChange card renders summary, duplication check, mapped vs unmapped a
   // and `overall` must never downgrade to "Composes" when `added` is non-empty.
   const mapped = {
     meta: { title: "t" },
-    verdict: { decision: "comment", confidence: "high", summary: "ok" },
+    verdict: { decision: "comment", summary: "ok" },
     triage: { groups: [], skipped: [] },
     findings: [],
     systemChange: {
@@ -510,8 +510,52 @@ test("systemChange card tells an unenforced invariant from an enforced one", () 
   const brokenHtml = page(report as any);
   expect(brokenHtml).toContain("⚠ Held by convention.");
   expect(brokenHtml).not.toContain("nothing enforces it: Held by convention.");
+  expect(brokenHtml).not.toContain("✓ Checked invariant: Held by convention.");
+  // A string where a list belongs is dropped, not printed a character a line.
+  prim.invariantsTouched = "Not a list.";
+  expect(page(report as any)).not.toContain("✓ Checked invariant: N<");
   // A report without the field renders as before.
   expect(page(scReport as any)).not.toContain("sc-inv sc-inv-open");
+});
+
+// Merge readiness: the grade leads the header, the card shows what stands
+// behind it, and a report from before the grade existed renders without one.
+test("readiness card shows the grade, its evidence, each grader, and escapes what it prints", () => {
+  const report = {
+    meta: { title: "t" },
+    verdict: { decision: "approve", summary: "clean" },
+    triage: { groups: [], skipped: [] },
+    findings: [],
+    readiness: {
+      grade: "medium",
+      couldBreak: "Retries read a queue every checkout uses <img src=x onerror=alert(1)>.",
+      exercised: ["`bun test src/pay` ended green"],
+      unproven: ["No test fails when a retry fires twice"],
+      raiseBy: ["Add the double-retry test"],
+      graders: [
+        { runner: "host", grade: "medium", reason: "Nothing open.", capped: "a behavioural change nothing ran" },
+        { runner: "agy", model: "gemini-4-neon-high", grade: "medium", reason: "The retry path never ran." },
+        { runner: "codex", failed: "timed out after 15 minutes" },
+      ],
+      gap: "Only the second grader counted the retry path as unexercised.",
+    },
+  };
+  const html = page(report as any);
+  expect(html).toContain("Merge readiness: Medium"); // header, beside an Approve verdict
+  expect(html).toContain("<h2>Merge readiness");
+  expect(html).toContain("What it could break.");
+  expect(html).not.toContain("<img src=x");
+  for (const text of ["ended green", "No test fails when a retry fires twice", "Add the double-retry test", "The retry path never ran.", "gemini-4-neon-high", "capped:", "no grade — timed out after 15 minutes", "Why the graders differ."])
+    expect(html, text).toContain(text);
+
+  const { readiness: _dropped, ...older } = report;
+  const olderHtml = page(older as any);
+  expect(olderHtml).not.toContain("Merge readiness");
+  expect(olderHtml).not.toContain("confidence");
+
+  expect(validateReport({ ...report, readiness: { grade: "very high" } }).join(" ")).toContain('readiness.grade "very high"');
+  expect(validateReport({ ...report, readiness: { grade: "toString" } }).join(" ")).toContain("readiness.grade");
+  expect(validateReport(report)).toEqual([]);
 });
 
 test("systemChange card escapes hostile primitive content", () => {
@@ -526,7 +570,7 @@ test("systemChange card escapes hostile primitive content", () => {
 test("no systemChange section means no card", () => {
   const html = page({
     meta: { title: "t" },
-    verdict: { decision: "approve", confidence: "high", summary: "ok" },
+    verdict: { decision: "approve", summary: "ok" },
     triage: { groups: [], skipped: [] },
     findings: [],
   } as any);
@@ -536,7 +580,7 @@ test("no systemChange section means no card", () => {
 // ---- blast-radius card (the safety fact, its evidence rung, cleared risks) ----
 const brReport = {
   meta: { title: "t", repo: "acme/checkout", headSha: "9f3c1ab" },
-  verdict: { decision: "comment", confidence: "high", summary: "ok" },
+  verdict: { decision: "comment", summary: "ok" },
   triage: { groups: [], skipped: [] },
   blastRadius: {
     summary: "Capture retries network errors up to three times.",
@@ -745,7 +789,7 @@ const igReport = {
       both: 0,
     },
   },
-  verdict: { decision: "request-changes", confidence: "high", summary: "ok" },
+  verdict: { decision: "request-changes", summary: "ok" },
   triage: { groups: [], skipped: [] },
   findings: [igFinding],
 };

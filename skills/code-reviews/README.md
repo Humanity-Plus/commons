@@ -116,13 +116,19 @@ you every skill twice.
   Generated skills are written to run only against a local or
   disposable instance, never a shared, staging, or production deployment, and
   the verify skill never runs on anyone else's PR.
-- **Your change, when you pass `interrogate`:** adversaries execute it in
-  scratch worktrees, on your own checkouts or on collaborators' PRs when
-  `REVIEW.md` opts in under `## Trust`. When another agent runner is available
-  (today the Codex CLI on your `PATH`, or a delegation tool your harness
-  provides), one seat runs there, so that seat's brief, the diff, and what it
-  reads in its worktree go to that provider under your own login. On a repo
-  that is not yours, that seat also needs the runner named on the `runners:`
+- **Your change, when it is behavioural and the review is medium-sized or
+  larger** (or you pass `interrogate`): adversaries execute it in scratch
+  worktrees, on your own checkouts or on collaborators' PRs when `REVIEW.md`
+  opts in under `## Trust`. `interrogate=0` turns this off. The seats run on
+  your own agent; no other vendor receives one unless you name it with
+  `second`.
+- **When you pass `second=<runner>`, or your `REVIEW.md` sets `second:`:**
+  that runner (the Codex CLI, Antigravity's `agy`, a delegation tool your
+  harness provides) grades merge readiness, reads the change once, and takes
+  one adversary seat, each in a scratch worktree holding the tracked files at
+  the reviewed commit. Its brief, the diff, the review's evidence summary and
+  whatever tracked files it reads go to that provider under your own login. On
+  a repo that is not yours the runner must also be named on the `runners:`
   line of the repo's `## Trust`.
 - **Your change, when you pass `panel=<runner>`:** each runner you name (the
   Codex CLI, Antigravity's `agy`, a delegation tool your harness provides) gets

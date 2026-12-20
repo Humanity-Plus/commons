@@ -121,9 +121,12 @@ function buildBlock(report: any, login = ""): string {
   // nothing else; the recap says so, as the report's card does.
   const invariants = prims
     .flatMap((p) => {
-      const violated: string[] = p.invariantsViolated || [];
-      const unenforced: string[] = (p.invariantsUnenforced || []).filter((i: string) => !violated.includes(i));
-      const touched = [...new Set([...(p.invariantsTouched || []), ...unenforced])];
+      // A list that is not an array is dropped, never spread: a bare string
+      // would become one line per character.
+      const list = (v: unknown): string[] => (Array.isArray(v) ? v : []);
+      const violated = list(p.invariantsViolated);
+      const unenforced = list(p.invariantsUnenforced).filter((i) => !violated.includes(i));
+      const touched = [...new Set([...list(p.invariantsTouched), ...unenforced])].filter((i) => !violated.includes(i));
       const name = plain(p.name || p.id);
       return [
         ...violated.map((i) => `> ⚠ **${name}**: ${plain(i)}`),

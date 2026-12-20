@@ -160,7 +160,8 @@ test("the external-runner gate is stated once, both branches cite it, and its se
   expect(row("codex")).toContain('`codex exec -C <seat-dir> -s read-only [-m <model>] -o <answer-file> "<prompt>"` — the answer is `<answer-file>`');
   expect(row("agy")).toContain('`agy --print "<prompt>" --mode plan --sandbox [--model <id>] --print-timeout <seconds>s --output-format json`');
   expect(row("agy")).toContain("only when its `status` is `SUCCESS` and there is no `denied_actions` entry");
-  expect(row("agy")).toContain("| none verified: reading seats only |"); // no writing form claimed for agy
+  // agy's writing form is its reading form without `--mode`: nothing else differs, and the sandbox stays
+  expect(row("agy")).toContain("| the reading form **without `--mode`** (the CLI's default mode), still with `--sandbox`; the same answer rule |");
   // the template and both READMEs carry the owner's line
   for (const rel of ["review-pr/README.md", "../README.md"]) expect(read(rel), rel).toContain("`runners:`");
   expect(read("review-pr/REVIEW.example.md")).toMatch(/^<!-- runners: [a-z, ]+ -->$/m); // shipped commented out, like `execution:`
@@ -283,3 +284,56 @@ test("an unenforced invariant means the same in the map, the lens, the report an
   expect(lens).toContain("none of them is in a primitive's `sources`");
   expect(flat(read("review-pr/SKILL.md"))).toContain("none of them is in a primitive's `sources`");
 });
+
+// The readiness grade has one definition (lenses/grade.md) and three places
+// that must agree with it: the phase that runs it, the report shape, and the
+// two scripts that print it. The caps are the part a grader may not soften.
+test("the readiness grade is defined once and its caps, shape and readers agree", () => {
+  const raw = consumers["review-pr"];
+  const pr = flat(raw);
+  const grade = flat(read("review-pr/lenses/grade.md"));
+  for (const cap of [
+    "a surviving `critical` or `high` finding",
+    "a violated invariant",
+    "a surviving `medium` finding",
+    "a touched invariant in `invariantsUnenforced`",
+    "a behavioural change that nothing in `exercised` ran",
+    "**Unproven is not fine.**",
+    "**Say what would raise it.**",
+  ]) expect(grade, cap).toContain(cap);
+  for (const field of ['"grade"', '"reason"', '"couldBreak"', '"exercised"', '"unproven"', '"raiseBy"']) {
+    expect(read("review-pr/lenses/grade.md"), field).toContain(field);
+    if (field !== '"reason"') expect(raw, field).toContain(field);
+  }
+  expect(pr).toContain("### Phase 3.6 — Readiness grade");
+  expect(pr).toContain("**Two graders, one grade: the lower one stands.**");
+  expect(pr).toContain("Do not send the answers back for a second round and do not average them");
+  expect(pr).toContain("a grade above its cap is lowered to the cap");
+  expect(pr).toContain("The verdict carries no confidence label");
+  expect(raw).not.toContain('"confidence": "high" | "medium" | "low", "summary"');
+  for (const reader of ["render.ts", "publish.ts"]) {
+    expect(read(`review-pr/${reader}`), reader).toContain("readiness");
+    expect(read(`review-pr/${reader}`), reader).not.toContain("} confidence`");
+  }
+  // the packet's fields are what the grader's brief says it is handed
+  for (const key of ["gates", "uncovered", "exercised", "findings", "lenses", "limitations"]) {
+    expect(grade, key).toContain(`\`${key}\``);
+    expect(raw, key).toContain(`"${key}"`);
+  }
+});
+
+// Interrogation runs by predicate, and the predicate reads a flag triage sets.
+// `second` names the one other vendor that may receive a seat.
+test("interrogate's default, the triage flag it reads, and the second-family arg are stated consistently", () => {
+  const raw = consumers["review-pr"];
+  const pr = flat(raw);
+  expect(flat(read("review-pr/lenses/triage.md"))).toContain("`behavioural` is `true` when the diff changes what the software does when it runs");
+  expect(read("review-pr/lenses/triage.md")).toContain('"behavioural": true');
+  expect(pr).toContain("triage set `behavioural: true`, the ladder picked the **medium tier or larger**, and the trust gate below passes");
+  expect(pr).toContain("`interrogate=0` turns it off");
+  expect(pr).toContain("- `second=<runner>[:<model>]`");
+  expect(pr).toContain("a vendor receives a seat's materials only when it was named");
+  expect(pr).toContain("on one that is not, the runner must also be on the `runners:` line of `## Trust`");
+  expect(pr).not.toContain("only with the `interrogate[=N]` arg");
+});
+

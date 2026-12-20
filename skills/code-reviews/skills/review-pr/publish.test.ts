@@ -4,7 +4,7 @@ import { test, expect } from "bun:test";
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { parseDiffAnchors, anchorsFromFileListing, toGfm, buildReview, blastRadiusLine, classesLine, checkReviewedSha, resolveEvent, checkPrMismatch, gistGuardError, reviewFooter, fmtStamp, pagesReportName, pagesGuardError } from "./publish.ts";
+import { parseDiffAnchors, anchorsFromFileListing, toGfm, buildReview, blastRadiusLine, readinessLine, classesLine, checkReviewedSha, resolveEvent, checkPrMismatch, gistGuardError, reviewFooter, fmtStamp, pagesReportName, pagesGuardError } from "./publish.ts";
 
 // ---- --gist visibility guard (round 19: the private-source leak vector) ----
 test("gistGuardError refuses non-public repos unless forced", () => {
@@ -71,7 +71,7 @@ function emptyBin() {
 const finding = (severity: string) => ({ id: "a-1", lens: "first-five", severity, category: "c", file: "src/a.ts", line: 1, title: "t", evidence: "", suggestion: "", featureArea: "x" });
 const mainReport = (meta: Record<string, unknown>, severity = "high") => ({
   meta: { repo: "acme/app", prNumber: 7, ...meta },
-  verdict: { decision: "comment", confidence: "high", summary: "s" },
+  verdict: { decision: "comment", summary: "s" },
   findings: [finding(severity)],
 });
 
@@ -117,7 +117,7 @@ const nearReview = (finding: Record<string, unknown>) =>
   buildReview(
     {
       meta: nearMeta,
-      verdict: { decision: "comment", confidence: "high", summary: "ok" },
+      verdict: { decision: "comment", summary: "ok" },
       findings: [finding],
     } as any,
     parseDiffAnchors(DIFF),
@@ -193,7 +193,7 @@ test("a tracked finding is never posted inline and renders as a one-liner in the
   const payload = buildReview(
     {
       meta: { repo: "acme/checkout", prNumber: 482, headSha: "9f3c1ab" },
-      verdict: { decision: "comment", confidence: "high", summary: "ok" },
+      verdict: { decision: "comment", summary: "ok" },
       findings: [finding],
     } as any,
     parseDiffAnchors(DIFF),
@@ -206,7 +206,7 @@ test("a tracked finding is never posted inline and renders as a one-liner in the
   const untracked = buildReview(
     {
       meta: { repo: "acme/checkout", prNumber: 482, headSha: "9f3c1ab" },
-      verdict: { decision: "comment", confidence: "high", summary: "ok" },
+      verdict: { decision: "comment", summary: "ok" },
       findings: [{ ...finding, trackedIssue: undefined }],
     } as any,
     parseDiffAnchors(DIFF),
@@ -311,7 +311,7 @@ test("toGfm: backticked path:line becomes a blob permalink", () => {
 
 const REPORT = {
   meta: { repo: "acme/app", prNumber: 7, headSha: "abc1234", author: "dev1" },
-  verdict: { decision: "request-changes", confidence: "high", summary: "One real bug." },
+  verdict: { decision: "request-changes", summary: "One real bug." },
   findings: [
     {
       id: "first-five-1",
@@ -426,11 +426,39 @@ test("pagesReportName: deterministic, slug-safe, sha optional", () => {
   expect(pagesReportName("acme/checkout", "482")).toBe("review-acme-checkout-pr482.html");
 });
 
+// The readiness grade replaced the verdict's confidence label. The published
+// review has to carry the grade and what would raise it, and say so when two
+// graders disagree — the lower grade is the one a reader acts on.
+test("the review body carries the readiness grade, and names a disagreement between graders", () => {
+  const readiness = {
+    grade: "low",
+    couldBreak: "Every capture goes through `charge.ts`.",
+    raiseBy: ["Add a test for the double retry", "Probe the queue"],
+    graders: [
+      { runner: "host", grade: "medium", reason: "No blocking finding." },
+      { runner: "agy", model: "gemini-4-neon-high", grade: "low", reason: "Nothing ran the retry path." },
+    ],
+    gap: "The second grader counted the unexercised retry path.",
+  };
+  const body = buildReview({ ...REPORT, readiness }, new Map(), { event: "COMMENT", bodyOnly: true }).body;
+  expect(body).toContain("**Merge readiness: Low.** Every capture goes through `charge.ts`.");
+  expect(body).toContain("Graders differ — host: medium, gemini-4-neon-high: low; the lower grade stands. The second grader counted");
+  expect(body).toContain("To raise it: Add a test for the double retry; Probe the queue");
+  expect(body).not.toContain("confidence");
+
+  // Graders that agree, or one that failed, are not a disagreement.
+  const agree = { ...readiness, graders: [readiness.graders[1], { runner: "host", grade: "low" }, { runner: "codex", failed: "timed out" }] };
+  expect(readinessLine({ ...REPORT, readiness: agree })).not.toContain("Graders differ");
+  // No grade, no line: an older findings file still publishes.
+  expect(readinessLine(REPORT)).toBe("");
+  expect(buildReview(REPORT, new Map(), { event: "COMMENT", bodyOnly: true }).body).not.toContain("Merge readiness");
+});
+
 test("buildReview embeds the recap block in the body when recapMd is passed", () => {
   const recap = "<!-- system-recap:start -->\n<details>recap here</details>\n<!-- system-recap:end -->";
   const base = {
     meta: { repo: "acme/checkout", prNumber: 482, headSha: "9f3c1ab" },
-    verdict: { decision: "comment", confidence: "high", summary: "ok" },
+    verdict: { decision: "comment", summary: "ok" },
     findings: [],
   } as any;
   const withRecap = buildReview(base, new Map(), { event: "COMMENT", recapMd: recap });
@@ -469,7 +497,7 @@ test("buildReview: min-severity gates inline comments, not the body", () => {
 
 // ---- blast-radius safety fact in the review body ----
 test("blastRadiusLine: states the fact, its status, and the probe only while unproven", () => {
-  const base = { meta: {}, verdict: { decision: "comment", confidence: "high", summary: "" }, findings: [] };
+  const base = { meta: {}, verdict: { decision: "comment", summary: "" }, findings: [] };
   expect(blastRadiusLine(base as any)).toBe(""); // absent on the default path
   const unproven = {
     ...base,

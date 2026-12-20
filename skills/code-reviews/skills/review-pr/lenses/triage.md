@@ -77,9 +77,18 @@ Return a JSON object (this lens is special — it returns groups, not findings):
       "description": "charge.ts reads the `SessionToken` type from `src/auth/types.ts` and assumes the session is still valid when the capture fires."
     }
   ],
+  "behavioural": true,
   "skipped": ["bun.lock", "dist/bundle.js"]
 }
 ```
+
+`behavioural` is `true` when the diff changes what the software does when it
+runs: logic, state, I/O, queries, concurrency, parsing, a schema or migration,
+configuration that code reads at run time. It is `false` when every changed
+file outside the skip set is documentation, a comment, a test, a type-only
+change the compiler checks, or a rename. When unsure, `true`: the review runs
+the change when this says so, and skipping that for a change that did need it
+costs more than running it for one that did not.
 
 `status` is one of `added` | `modified` | `deleted`. `git diff --name-status` can
 also report renames (`R###`) and copies (`C###`) — map renames to `modified`

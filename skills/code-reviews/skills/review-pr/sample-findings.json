@@ -105,8 +105,27 @@
   },
   "verdict": {
     "decision": "request-changes",
-    "confidence": "high",
     "summary": "Solid feature, but two things block merge.\n\n1. **Guaranteed crash on capture.** `charge.ts:42` calls a Stripe method that does not exist, so every capture throws.\n2. **Undisclosed auth change.** The session TTL jumps from 1h to 30d with no mention in the PR body.\n\nThe Payments area also needs boundary tests before this ships."
+  },
+  "readiness": {
+    "grade": "low",
+    "couldBreak": "Every card capture goes through the changed code, and a wrong retry charges a card twice. A revert stops new double charges but does not refund the ones already made.",
+    "exercised": [
+      "`bun test src/pay` covers `charge.ts` and ended green",
+      "Adversary A drove 14 boundary inputs through `capture`; one reproduced a crash"
+    ],
+    "unproven": [
+      "No test fails when a retry fires twice for one capture",
+      "The session TTL change has no test and no gate covers `src/auth/session.ts`"
+    ],
+    "raiseBy": [
+      "Fix the blocking findings",
+      "Add a test that enqueues the same capture twice and asserts one charge"
+    ],
+    "graders": [
+      { "runner": "host", "grade": "low", "reason": "Two blocking findings survive, one of them a reproduced crash on the capture path." },
+      { "runner": "agy", "model": "gemini-4-neon-high", "grade": "low", "reason": "A high finding on the payment path caps the grade; the retry path was not exercised." }
+    ]
   },
   "triage": {
     "groups": [

@@ -914,8 +914,8 @@ could easily have been padded.
   input, same framing as the diff); (3) a spec file under `docs/specs/`, `specs/`,
   or similar matching the branch/feature name; (4) a path the user passed, or
   the purpose the user stated when asking for the review (save it under
-  `review-report/` first, as `--spec` asks); (5) with none of those, what the
-  change says about itself: the body of any commit on the branch (`git log
+  `review-report/` first, as `--spec` asks); (5) only when the first four found
+  nothing, what the change says about itself: the body of any commit on the branch (`git log
   <base>..HEAD`; a subject line alone is no spec) and a changeset or changelog
   entry the diff adds — the author's claim, untrusted like the diff.
   Record what was searched in the skip note when nothing was found. Local-mode branches with a findable spec get this lens — it was
@@ -956,11 +956,12 @@ could easily have been padded.
   `safetyFact.probe` in Phase 3, and carry `blastRadius` to the report (see Phase 4).
 
 **Which definitions a generalist carries.** Wherever one seat is handed the
-"concatenated lens definitions" — the light and medium rows' generalists, the
-holistic seat, a panel seat — that means the lens files of every lens that runs
+"concatenated lens definitions", or "all lens definitions" — the light and
+medium rows' generalists, the holistic seat, a panel seat — that means the lens files of every lens that runs
 on this diff after the skip conditions above, and none that is skipped. A lens
-that keeps its own seat on that row (`intent`, `primitives`) is left out of the
-generalist's set. The definitions describe what to look for; each one's return
+that keeps its own seat is left out of the generalist's set: `intent` and
+`primitives` on the rows that seat them apart, `seams` and `blast-radius`
+wherever they run. The definitions describe what to look for; each one's return
 shape does not apply to a generalist, whose whole answer is the standard finding
 array.
 

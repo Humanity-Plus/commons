@@ -445,6 +445,6 @@ test("the ladder, the bundle threshold and a generalist's definitions are each s
   // a base given as a commit, the verification note and a branch with no PR each have a rule
   expect(pr).toContain("**A base the user named as a commit**");
   expect(pr).toContain("has no field of its own: append it to the finding's `evidence` as a last paragraph that starts `Verified:`");
-  expect(pr).toContain("(5) with none of those, what the change says about itself");
+  expect(pr).toContain("(5) only when the first four found nothing, what the change says about itself");
 });
 

@@ -13,18 +13,21 @@ description: >
 # Catch up
 
 The user is opening a thread they haven't touched in a while and no longer
-remembers why it exists. Give the context back in a report they can read in
-about 15 seconds, so they can decide what to do without scrolling the
-transcript. Clear away what needs no decision first, so the report is only
-about what does.
+remembers why it exists. Give the context back in a report whose first
+sentence they can read in about 15 seconds, so they can decide what to do
+without scrolling the transcript. Clear away what needs no decision first,
+so the report is only about what does.
 
 ## 1. Rebuild the story from the transcript
 
 The transcript is the primary source. Read it for:
 
 - **The original ask.** The user's first message, in their words, plus any
-  later turn that changed it. When the work drifted from the ask, the later
-  turn wins, and the report says it drifted.
+  later turn of theirs that changed it; that later turn wins. Only turns the
+  user wrote count. A message the agent wrote in the user's name, such as a
+  handoff's continuation prompt, is the agent restating the plan, and it can
+  drop steps. When the agent narrowed or skipped part of the ask on its own,
+  the ask still stands, and the report names what was left out.
 - **Decisions that shape what's left.** Choices the user made or approved,
   and approaches that were tried and dropped, with the reason for each. Skip
   decisions that no longer affect anything.
@@ -33,13 +36,21 @@ The transcript is the primary source. Read it for:
   that the user never answered, a result the user never checked, a blocker
   outside the thread (CI, a review, another PR), or work that finished and
   was never closed out.
-- **What the thread started.** Branches, worktrees, PRs, issues, and
-  background processes, with the handle for each: PR number, branch name,
-  PID.
+- **What the thread started.** Branches, worktrees, PRs, issues,
+  background processes, and anything the host keeps running for it (PR
+  watches, scheduled or background tasks), with the handle for each: PR
+  number, branch name, PID. Files it wrote outside the repo, with their
+  path; flag any that is the only record of the work.
+- **What it changed that it doesn't own.** Commits on, or resets of,
+  another session's branch; files changed in a shared checkout. Report one
+  only if something was lost.
 
-If the early turns were compacted into a summary, the summary is all you
-have of them. Say so rather than filling the gap by inference. If the host
-can read a thread's full history, read it there instead.
+Read the conversation first, and open tool output only to answer a specific
+question: what started a process, what touched work the thread doesn't own,
+whether a step the ask named actually ran. If the early turns were compacted
+into a summary, the summary is all you have of them. Say so rather than
+filling the gap by inference. If the host can read a thread's full history,
+read it there instead.
 
 ## 2. Check every claim against live state
 
@@ -56,13 +67,19 @@ each one again before repeating it.
   (`gh pr list --head <branch> --state all`).
 - **Whether the problem still exists.** The default branch may have fixed it
   in another thread or made it moot. Check recent commits and merged PRs that
-  touch the same files or issue.
+  touch the same files or issue. When the ask covered many items, check the
+  ones the thread left alone, a sample if there are many, and say how many
+  you checked.
 - **Processes the thread started.** Check each one by its recorded PID and
   command line, never by port or process name.
 
-Then call it: the work is **done** when the latest ask landed (its PR
-merged, or the default branch no longer has the problem) and nothing from
-step 1 still waits on the user, such as a question they never answered.
+Then call it: the work is **done** when the latest ask landed in full and
+nothing from step 1 still waits on the user, such as a question they never
+answered. In full means every PR it needed merged (or the default branch no
+longer has the problem), every step it named actually ran (a review, a
+deploy), and any part the thread didn't do was dropped by the user or is
+tracked somewhere. The thread's closing summary is a claim like any other:
+check it against the work.
 Otherwise it is **open**. Call it done only on clear evidence. A borderline
 case stays open, and the report names the doubt.
 
@@ -77,7 +94,8 @@ Always:
 - **Stop processes the thread started and left running.** A dev server or
   watcher from a stale thread is orphaned; the next step can start a fresh
   one. Stop each by its PID, and only when its command line is still the one
-  the thread recorded. A process the user asked to keep running stays up:
+  the thread recorded. Stop the host's watches and tasks for the thread
+  through the host. A process the user asked to keep running stays up:
   report its PID and port instead.
 
 When the work is done, also:
@@ -104,9 +122,12 @@ When the work is done, also:
   the last shell command of the run, since the session may be standing in
   the worktree it removes:
   `cd <main checkout> && git worktree remove <path> && git branch -d <branch>`.
-  Use `-D` in place of `-d` only when the local tip is the merged PR's
-  `headRefOid`: `-d` refuses a squash-merged branch once its remote branch
-  is gone. Anything that fails a check stays in place, and the report says
+  Take the branch from `git -C <path> symbolic-ref -q --short HEAD`, not
+  from the host's record of the thread. If that prints nothing (a detached
+  worktree) or the branch is already gone, drop the `git branch` step: it
+  would fail and hold up settling. Use `-D` in place of `-d` only when the
+  local tip is the merged PR's `headRefOid`: `-d` refuses a squash-merged
+  branch once its remote branch is gone. Anything that fails a check stays in place, and the report says
   what's in it.
 - **Settle the thread, last.** If the host can mark a thread done (settle,
   archive, resolve), do it as the final action, and only after every
@@ -124,7 +145,9 @@ approve.
 When the thread was settled, a short receipt is the whole report: what the
 work was, where it landed (link), and what the follow-ups cleaned up.
 
-Otherwise write plain English, with no commit logs and no play-by-play:
+Otherwise open with one sentence that gives the verdict and the next step;
+that sentence is the 15-second read. Below it, in plain English with no
+commit logs and no play-by-play, and under about 120 words:
 
 - **What this is:** one or two sentences on the problem and why it mattered.
 - **Decided so far:** up to three decisions that constrain what's left, each
@@ -134,8 +157,9 @@ Otherwise write plain English, with no commit logs and no play-by-play:
   and how far the default branch has moved.
 - **Cleaned up:** the follow-ups done in step 3. Leave the line out if there
   were none.
-- **Waiting on:** you (quote the unanswered question), me, or something
-  outside the thread.
+- **Waiting on:** you (quote the unanswered question, or name the decision
+  nobody asked you for, such as scope the thread left undone), me, or
+  something outside the thread.
 - **Next step:** one concrete action, or one decision with your
   recommendation first.
 

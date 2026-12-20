@@ -1,5 +1,5 @@
 // The marketplace's plugins and the patterns that find them in text, shared by
-// check-plugin-names.mjs (this repo's docs) and check-website-plugins.mjs (the
+// check-plugins.mjs (this repo's docs) and check-website-plugins.mjs (the
 // website), so both read one grammar.
 
 import { readdirSync, readFileSync } from "node:fs";

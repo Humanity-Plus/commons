@@ -20,8 +20,8 @@ jobs:
       - name: Check plugin versions match package.json
         run: bun run check-plugin-version
 
-      - name: Check plugin names match across manifests and docs
-        run: bun run check-plugin-names
+      - name: Check plugin names match across manifests and docs, and each icon is a PNG or JPEG
+        run: bun run check-plugins
 
       - name: Check every SKILL.md is in the bundle layout with strict-YAML frontmatter
         run: bun run check-skills

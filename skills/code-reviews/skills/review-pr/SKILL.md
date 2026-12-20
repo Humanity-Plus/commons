@@ -51,9 +51,10 @@ one finding schema, verify the findings, and render the report.
     with a note and the review runs without it.
   - `second=<runner>[:<model>]` — bring in **one other model family** for the
     parts of the review where a second opinion changes the outcome: it grades
-    merge readiness independently (see "Phase 3.6"), reads the change once as a
-    generalist (the `panel` seat), and takes one adversary seat when
-    interrogation runs and the runner can execute. The runner is an external
+    merge readiness independently when the change is behavioural (see "Phase
+    3.6"), reads the change once as a generalist (the `panel` seat) at the
+    medium tier and up, and takes one adversary seat when interrogation runs
+    and the runner can execute. The runner is an external
     one (`agy`, `codex`, a harness delegation tool); the same trust rule as
     `panel` applies, because its provider receives what its seats read. A repo
     sets a default with a `second:` line under `## Review roles` in
@@ -1214,7 +1215,8 @@ available, or that "External runners" refuses here, is recorded as failed and
 the review runs without it; with no seat left the branch is skipped and noted —
 a panel of host subagents is `holistic` under another name. The runner named
 by `second` (the arg, or the repo's `second:` line) gets a panel seat as if
-`panel` had named it; naming it in both gives it one seat, not two.
+`panel` had named it, at the medium tier and up; naming it in both gives it
+one seat, not two.
 
 Each seat gets the generalist row of the recipe table and the **concatenated
 lens definitions**, framed as holistic's seat is — one thorough reviewer, the
@@ -1263,8 +1265,9 @@ own yield.
 trust gate below passes. `interrogate[=N]` forces it on any tier and sets the
 seat count; `interrogate=0` turns it off. Record which of the three started or
 stopped it in `meta.interrogate.why` (`"predicate"`, `"arg"`), or, when it did
-not run, as the `interrogate` entry's skip note in `meta.lenses` (`not
-behavioural`, `light tier`, `not an owned checkout`, `interrogate=0`).
+not run, as the `interrogate` entry's skip note in `meta.lenses`: the first
+that applies of `interrogate=0`, `not an owned checkout`, `not behavioural`,
+`light tier`.
 
 **Gate on trust first.** Adversaries execute the tree, so the branch runs
 only where the experiment bucket is: an **owned checkout**, or a PR the repo's
@@ -1647,32 +1650,39 @@ test the change. Skip this when the diff has no test, or nothing but tests.
   `strongest`) with `lenses/grade.md`, the packet, the diff and the review
   context. It is handed no finding prose and no opinion of yours: the packet
   is the whole case.
-- **With a `second` runner:** start a second grader on it, in its reading
-  form, at the same moment as the host's (trivial and light tiers included —
-  there the host grade is your inline one). Same brief, same packet, same
-  diff — both copied into `<seat-dir>/.review-seat/`, since a seat cannot
-  read `review-report/` — its own scratch worktree, under every rule of
-  "External runners". The two never see each other's answer.
+- **With a `second` runner, on a behavioural change:** start a second grader
+  on it, in its reading form, at the same moment as the host's (trivial and
+  light tiers included — there the host grade is your inline one). Same brief
+  with the review context in it, same packet, same diff — all three copied
+  into `<seat-dir>/.review-seat/`, since a seat cannot read `review-report/`
+  — its own scratch worktree, under every rule of "External runners". The two
+  never see each other's answer. A change triage did not mark behavioural is
+  graded by the host alone.
 
-**Two graders, one grade: the lower one stands.** Record both, with each
-grader's `reason`. The report's `couldBreak`, `exercised`, `unproven` and
+**Two graders, one grade: the lower one stands.** Check the caps first
+(next paragraph), then compare the grades that are left. Record both, host
+first, with each grader's `reason`. The report's `couldBreak`, `exercised`, `unproven` and
 `raiseBy` are the standing grader's; when both gave the same grade, the
 host's. When they differ, the report's grade is the lower, and the
 gap is the most useful line on the card: say in one sentence what the lower
 grader counted that the other did not. Do not send the answers back for a
 second round and do not average them — a loop that waits for two models to
 agree has no exit, and a disagreement is information the reader should see. A
-second grader that failed (refused, timed out, no parsable answer) is recorded
+second grader that failed (refused, timed out, or no parsable JSON object
+after the one restart "External runners" allows) is recorded
 as failed with the reason; the host's grade then stands alone, and
 `limitations` says the grade came from one family.
 
 **Check the caps yourself before you accept a grade.** Each cap in the table
 in `lenses/grade.md` reads one field of the packet, so apply the table to the
 packet: a grade above its cap is lowered to the cap, with `capped: "<the
-rule>"` on that grader's entry. When the lowered grade is the one that
-stands and its `raiseBy` has no step for that cap, add one: the cap's own
-condition turned into an action (the file to put under a gate, the fact to
-probe, the test to see fail). A grader may always grade lower than the cap;
+rule>"` on that grader's entry — the lowest cap that applied, the first in
+the table's order when several did, written without a closing period. When
+the lowered grade is the one that stands, that grader did not count the cap:
+add the cap's condition to `unproven`, and to `raiseBy` the same condition
+turned into an action (the file to put under a gate, the fact to probe, the
+test to see fail). `render.ts` refuses a report whose grade is not the lowest
+grader's, or that is below `high` with nothing in `raiseBy`. A grader may always grade lower than the cap;
 it may never grade higher.
 
 Write the result as the report's `readiness` object (Phase 4 step 4 has the
@@ -1856,7 +1866,7 @@ contradiction between a lens's fetch and the stale Phase 0 measurement).
        "grade": "high" | "medium" | "low",              // the lower grader's
        "couldBreak": "<plain sentence or two>",
        "exercised": ["..."], "unproven": ["..."], "raiseBy": ["..."],   // the standing grader's
-       "graders": [{ "runner": "host" | "<runner>", "model"?: "<id>", "grade", "reason",
+       "graders": [{ "runner": "host" | "<runner>", "model"?: "<id>", "grade", "reason",   // host first
                      "capped"?: "<the cap applied>", "failed"?: "<why it produced no grade>" }],
        "gap"?: "<one sentence: what the lower grader counted that the other did not>"
      },

@@ -431,7 +431,7 @@ export function readinessLine(report: Report, meta: Report["meta"] = {}): string
   // Why this grade: the cap that set it, else the reason of the grader whose
   // grade stands (the host's on a tie, listed first).
   const standing = graded.find((g) => g.grade === rd.grade);
-  const why = standing?.capped ? `Capped: ${standing.capped}.` : standing?.reason;
+  const why = standing?.capped ? `Capped: ${standing.capped.replace(/\.$/, "")}.` : standing?.reason;
   const lines = [
     [`**Merge readiness: ${cap(rd.grade)}.**`, why && toGfm(why, meta), rd.couldBreak && toGfm(rd.couldBreak, meta)]
       .filter(Boolean)

@@ -335,6 +335,16 @@ export function validateReport(r: any): string[] {
           else if (g.grade === undefined && !g.failed)
             errs.push(`readiness.graders: ${g.runner} has neither a grade nor a failed reason`);
         }
+      // Two rules of the grade a model can forget and a reader cannot see broken:
+      // the lowest grader's grade stands, and a grade below high says what raises it.
+      const rank = Object.keys(READINESS); // high, medium, low
+      const given = (Array.isArray(rd.graders) ? rd.graders : [])
+        .filter((g: any) => isObj(g) && !g.failed && readinessOf(g.grade))
+        .map((g: any) => rank.indexOf(g.grade));
+      if (readinessOf(rd.grade) && given.length && rank.indexOf(rd.grade) !== Math.max(...given))
+        errs.push(`readiness.grade "${rd.grade}" is not the lowest grader's ("${rank[Math.max(...given)]}")`);
+      if (readinessOf(rd.grade) && rd.grade !== "high" && !(Array.isArray(rd.raiseBy) && rd.raiseBy.length))
+        errs.push(`readiness.raiseBy is empty: a "${rd.grade}" grade says what would raise it`);
     }
   }
   if (r.findings !== undefined && !Array.isArray(r.findings)) errs.push("findings must be an array");

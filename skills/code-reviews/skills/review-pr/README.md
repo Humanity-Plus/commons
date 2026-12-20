@@ -135,7 +135,9 @@ a second opinion changes the outcome. That runner grades readiness
 independently from the same evidence (the report shows both grades; when they
 differ **the lower one stands**, with one sentence on what the lower grader
 counted — no second round, no averaging), reads the change once as the panel's
-generalist, and takes one adversary seat when interrogation runs. Its seats
+generalist from the medium tier up, and takes one adversary seat when
+interrogation runs. A change that is not behavioural is graded by the host
+alone. Its seats
 run only where an experiment may: your own checkout, or a PR the repo's
 `## Trust` covers. Set a repo
 default with a `second:` line under `## Review roles` in `REVIEW.md`

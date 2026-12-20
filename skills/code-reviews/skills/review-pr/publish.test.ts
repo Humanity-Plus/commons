@@ -464,6 +464,9 @@ test("the review body carries the readiness grade, and names a disagreement betw
   // A grade the orchestrator lowered says which cap set it, not the grader's reason for the higher one.
   const capped = { grade: "medium", graders: [{ runner: "host", grade: "medium", reason: "Nothing open.", capped: "a changed file no gate covers" }] };
   expect(readinessLine({ ...REPORT, readiness: capped })).toBe("**Merge readiness: Medium.** Capped: a changed file no gate covers.");
+  capped.graders[0].capped += "."; // a closing period in the stored rule is not doubled
+  expect(readinessLine({ ...REPORT, readiness: capped })).toEndWith("no gate covers.");
+  expect(readinessLine({ ...REPORT, readiness: capped })).not.toContain("covers..");
   // Found by an adversary seat: a failed seat's stray grade is no disagreement, and a blank model falls back to the runner.
   const failedWithGrade = { grade: "medium", graders: [{ runner: "host", grade: "medium" }, { runner: "agy", grade: "low", failed: "timed out" }] };
   expect(readinessLine({ ...REPORT, readiness: failedWithGrade })).not.toContain("Graders differ");

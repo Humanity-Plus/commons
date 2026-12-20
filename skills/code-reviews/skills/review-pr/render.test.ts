@@ -934,7 +934,18 @@ test("a malformed readiness block is refused by name, and a sparse or older repo
   expect(errs("low")).toContain("readiness must be an object");
   expect(errs(["low"])).toContain("readiness must be an object");
   expect(errs({})).toContain('readiness.grade "undefined"');
-  expect(errs({ grade: "low", graders: [{ runner: "codex", failed: "timed out" }] })).toBe("");
+  expect(errs({ grade: "low", raiseBy: ["Fix it"], graders: [{ runner: "codex", failed: "timed out" }] })).toBe("");
+  // Two rules of the grade, checked: the lowest grader's grade stands, and a grade below high says what raises it.
+  expect(errs({ grade: "medium", raiseBy: ["x"], graders: [{ runner: "host", grade: "medium" }, { runner: "agy", grade: "low" }] })).toContain(
+    `is not the lowest grader's ("low")`
+  );
+  expect(errs({ grade: "low", raiseBy: ["x"], graders: [{ runner: "host", grade: "medium" }, { runner: "agy", grade: "low", failed: "timed out" }] })).toContain(
+    `is not the lowest grader's ("medium")` // a failed seat's stray grade does not count
+  );
+  expect(errs({ grade: "medium", graders: [{ runner: "host", grade: "medium", capped: "a changed file no gate covers" }] })).toContain(
+    "readiness.raiseBy is empty"
+  );
+  expect(errs({ grade: "high", graders: [{ runner: "host", grade: "high" }] })).toBe("");
 
   const sparse = page({ ...base, readiness: { grade: "low" } } as any);
   expect(sparse).toContain("<h2>Merge readiness");
@@ -950,4 +961,15 @@ test("a malformed readiness block is refused by name, and a sparse or older repo
   expect(olderHtml).toContain("Comment");
   expect(olderHtml).not.toContain("Merge readiness");
   expect(olderHtml).not.toContain("confidence");
+});
+
+test("the sample findings file is valid and renders every card it has data for", () => {
+  // The sample is what people copy and what the README screenshots come from;
+  // a schema change that leaves it behind should fail here, not in someone's run.
+  const sample = JSON.parse(readFileSync(join(import.meta.dir, "sample-findings.json"), "utf8"));
+  expect(validateReport(sample)).toEqual([]);
+  const html = page(normalizeReport(sample));
+  for (const card of ["<h2>Merge readiness", "Interrogation <span", "<h2>System change", "Merge readiness: Low"])
+    expect(html, card).toContain(card);
+  expect(html).not.toContain("undefined confidence");
 });

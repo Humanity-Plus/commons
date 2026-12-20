@@ -424,3 +424,27 @@ test("a rule the change removes is said in the finding's evidence, and the fixer
   expect(fixer).toContain("they carry no `verified` field: the second bullet, and a threshold of `low` or `nitpick`, select them without it");
   expect(fixer).toContain("So does one whose `rule` names a file that no longer holds that rule in your checkout");
 });
+
+// A tier, a threshold and a brief each have one statement the others point
+// at. Whole-review runs found these read two ways (field: a diff over the
+// shard threshold whose gate failed matched no ladder row; 6KB of context
+// beside a 77KB diff read as "paste it"; a panel seat guessed which lens
+// definitions to carry).
+test("the ladder, the bundle threshold and a generalist's definitions are each stated once and pointed at", () => {
+  const raw = consumers["review-pr"];
+  const pr = flat(raw);
+  // sharding names three conditions, and the row for what does not shard covers each way of failing them
+  expect(pr).toContain("only when **all three** hold:");
+  expect(raw).toMatch(/^\| \*\*full fan-out\*\* \| anything larger that does not shard: several areas under the shard threshold — or over it with fewer than 3 areas, or with the interfaces gate failing \|/m);
+  // the bundle threshold counts the diff, here and in the README's diagram
+  expect(pr).toContain("**Above ~10KB of materials — the trusted context and the diff together — bundle instead of inlining.**");
+  expect(read("review-pr/README.md")).toContain("above ~10KB of context and diff");
+  // every seat told to carry "the concatenated lens definitions" can find which ones
+  expect(pr).toContain("**Which definitions a generalist carries.**");
+  expect(pr).toContain('(the ones "Which definitions a generalist carries" below names)');
+  // a base given as a commit, the verification note and a branch with no PR each have a rule
+  expect(pr).toContain("**A base the user named as a commit**");
+  expect(pr).toContain("has no field of its own: append it to the finding's `evidence` as a last paragraph that starts `Verified:`");
+  expect(pr).toContain("(5) with none of those, what the change says about itself");
+});
+

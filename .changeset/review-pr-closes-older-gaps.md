@@ -1,0 +1,5 @@
+---
+"humanity-plus-commons": patch
+---
+
+`review-pr` closes nine places where its text left a reviewer to guess, all found by whole-review runs that followed nothing but the skill. A diff over the shard threshold that does not shard (fewer than three areas, or interfaces crossing most of them) now has a ladder row: full fan-out. The ~10KB bundle threshold counts the diff with the trusted context. A base given as a commit is used as given. The verification note goes at the end of a finding's `evidence`, starting `Verified:`. On a branch with no PR, the intent lens reads the purpose you stated, then commit bodies and an added changeset. A generalist, holistic or panel seat carries the definitions of the lenses that run on the diff, with one return shape. The interrogate, panel and holistic totals are counted at dedupe and stand when the arbiter folds a finding. A suggested fix in a repo with no typecheck or lint is gated by the tests that cover the file. A stacking CLI counts only when the repository is set up for it.

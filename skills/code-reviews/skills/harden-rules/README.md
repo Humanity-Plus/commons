@@ -24,8 +24,9 @@ bookkeeping a rewrite of that size needs.
    matches the source's emphasis.
 5. **Gates**: `check-ledger.ts` reads the ledger and exits non-zero when a
    line of the old text is in no row, a row has no destination or holds more
-   than one claim, a moved row has no passing proof, or a hard rule is now graded lower with no recorded
-   reason. The old prose is deleted only after it passes.
+   than one claim, a moved row has no passing proof, a hard rule is now graded lower with no recorded
+   reason, or the files about to ship still hold a line the ledger moved or have lost one it kept.
+   The old prose is deleted only after it passes.
 6. **Reports** what could not be proven, what was lowered, what moved where,
    what was deleted and why, and the rules-table diff.
 
@@ -64,5 +65,6 @@ gate script needs [bun](https://bun.sh).
 
 - **`/harden-rules`**: run the whole pass on the current branch. See
   `SKILL.md` for the procedure and the ledger's shape.
-- **`bun check-ledger.ts [ledger]`**: the gate on its own, from inside the
-  repository. Default ledger: `review-report/rules-ledger.json`.
+- **`bun check-ledger.ts [ledger] [--shipped <commit>]`**: the gate on its own, from inside the
+  repository. Default ledger: `review-report/rules-ledger.json`. `--shipped` also holds the rule
+  files at that commit to the ledger, line by line.

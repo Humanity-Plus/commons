@@ -64,8 +64,10 @@ step 4 runs. If either is missing, stop and say so.
 ## 1. Inventory
 
 List every file that states rules: `AGENTS.md` and `CLAUDE.md` at any depth,
-`REVIEW.md`, `docs/conventions/**`, `.cursor/rules/**`, and any doc those
-name as binding. Record the commit you read them at (`git rev-parse HEAD`).
+`REVIEW.md`, `docs/conventions/**`, `.cursor/rules/**`, and any doc one of
+those tells its reader to follow (a link introduced with read, follow or
+must, not one offered for background). Record the commit you read them at
+(`git rev-parse HEAD`).
 
 Split each file into **claims**: one row per thing the text tells a reader to
 do or not do. A sentence holding two rules is two rows on the same line.
@@ -107,8 +109,10 @@ check passed but changed files in the tree.
 `emphasis` is how strongly the source binds, in the two bands the
 `conventions` lens grades by: `hard` (must, never, a hard gate, a tag such as
 `[Rule]`) or `soft` (should, prefer, style, `[Convention]`). `asWritten`
-quotes the words or the heading that say so. The emphasis travels with the
-rule from here on. Text that is not a rule has none.
+quotes the words or the heading that say so. A rule stated as plain fact
+takes the band of where it sits: `hard` in the rules table or under a heading
+that binds, `soft` in running prose. The emphasis travels with the rule from
+here on. Text that is not a rule has none.
 
 ## 2. Decide a destination per claim
 
@@ -119,6 +123,12 @@ rule from here on. Text that is not a rule has none.
 | `delete` | It restates what the code or a config already says, repeats another row (name it), or is not a rule. | `reason` |
 | `keep` | The text stays where it is, untouched. For text that is not a claim (overview, commands, pointers, a known-issues log); for a rule that binds an action no diff shows (when to merge, how to release), since neither a check nor the lens can be shown to catch a breach; for a rule that only works where it sits (a comment governing its own section); and for a rule whose move step 4 could not prove. | `reason` |
 
+A rule a check can decide only in part (a scanner knows token shapes, not
+every secret) is two rows on the same lines: the part it decides is `guard`,
+the rest `prose only`. When that check would be a tool the repo does not have
+and this pass is not the place to add it, the whole rule is `prose only` and
+its reason says so and names the check that would take it.
+
 Give a heading its own row: `keep` while anything under it stays, `delete`
 when its section empties. A row already in the rules table that stays the
 kind it was (a guard, or `prose only`) has not moved and needs no proof;
@@ -128,16 +138,23 @@ that rule, with its own proof.
 `keep` loses nothing, so it is the safe answer and the lazy one: every kept
 rule is named in the report with its reason.
 
-Run the gate now (step 5's command). At this point it should report only
+Run the gate now (step 5's command without `--shipped`: there is no commit
+to ship yet). At this point it should report only
 `unproven` rows, and those are the rows step 4 plants; an `uncovered` or
 `unplaced` line means the inventory is not finished.
 
 ## 3. Convert
 
-**`guard` rows:** read `<fix-the-class-skill-dir>/SKILL.md`, the skill
+**`guard` rows:** a rule an existing check already enforces needs no new
+guard: add its row to the rules table, naming the check as it runs today, a
+job that runs only in CI included. For every other `guard` row, read
+`<fix-the-class-skill-dir>/SKILL.md`, the skill
 installed beside this one (it is slash-only, so you read the file rather than
 invoke it), and follow it for each row, entering as *a rule from a
-harden-rules ledger*. Do not improvise a shorter version: its ladder, its
+harden-rules ledger*. Where it asks to see a guard red, plant the violation
+in your checkout, run the check, and take the plant out before the guard's
+commit: a guard does not read the rule files, so it needs no scratch
+worktree. Do not improvise a shorter version: its ladder, its
 proof, and its commit-per-class rule are the procedure. The ledger row
 follows what it did, not what you guessed in step 2: when its ladder ends at
 prose, the row becomes `prose only` with the ladder's reason; when it defers
@@ -165,9 +182,18 @@ Work in a scratch worktree at the branch tip (`git worktree add --detach`).
 There, first make the rule files final: remove the source text of every
 `delete` row and of every `guard` and `prose only` row whose source is not
 already a row of the rules table. Where a line is shared with a `keep` row,
-cut only the claim's words. Commit that. The proof must read the rules as
-they will ship, with the old prose gone. Install there whatever the
-repo's checks need, the way its docs say.
+cut only the claim's words; when what stays leaned on them (they were its
+subject, or it says "that path"), reword what stays so it reads alone and
+says no more than it did. Then make the moved row's `lines` the lines that
+changed, no more and no fewer: the gate expects every line a moved or
+deleted row covers to be gone or changed, and every other kept line to keep
+its words. A row is one paragraph or list item, so that is as far as a
+reword reaches. Commit that, and run the gate on the commit now
+(step 5's command). It should report only `unproven` rows: a line it calls
+lost or left behind means the rule files are not final, so fix them and
+commit again before you plant. The proof must read the rules as they will
+ship, with the old prose gone. Install there whatever the repo's checks
+need, the way its docs say.
 
 - **`guard`: the check the authoring agent runs.** Run the row's check
   command once clean: it must pass, since a check that is already red proves
@@ -176,12 +202,17 @@ repo's checks need, the way its docs say.
   One plant at a time. The command is the one CI runs, so a guard
   that exists but is not wired into the repo's check fails here. A guard that
   lives only inside a CI workflow has no command to run: run its script by
-  hand for the proof and report the hole, since `fix-the-class` wants a check
-  to run the same locally and in CI. A guard `fix-the-class` wrote in step 3
+  hand for the proof, giving it what the workflow gives it (a script that
+  fetches a base and compares it with `HEAD` needs the plant committed: run
+  its comparison between that commit and the one below it, leaving the fetch
+  out, and drop the commit afterwards). `command` records what you ran.
+  Report the hole, since
+  `fix-the-class` wants a check to run the same locally and in CI. A guard `fix-the-class` wrote in step 3
   was already seen red; record that run when it used this command, and plant
   again only when it used a narrower one.
 - **`prose only`: the reviewer's lens.** Plant in batches of at most ten,
-  each plant in a file of its own. A batch is one commit on top of the final
+  each plant in files of its own (a breach can take two: an empty changeset
+  and the change it hides). A batch is one commit on top of the final
   rule files. Build the lens's materials with
   `<review-pr-skill-dir>/build-bundle.sh <the rule-files commit> --doc <file>`,
   one `--doc` for each of the ledger's `files` except `REVIEW.md`, which
@@ -197,7 +228,9 @@ repo's checks need, the way its docs say.
   return a finding about its plant whose `rule` cites the row. Record them
   on the row, one entry per run:
   `"proof": { "plant": "<what you planted>", "lens": [{ "reported": true, "severity": "<what the lens graded>" }, { "reported": false }] }`.
-  The gate counts every entry, so runs after a rewording replace the list.
+  The gate counts every entry, so runs after a rewording replace the list
+  for the reworded row. A row whose own text did not change keeps the runs it
+  has.
 
 A hard rule passes only if both runs grade it `medium` or higher, the band
 where `review-pr` marks a class. Below that the row reads as softer than its
@@ -212,8 +245,9 @@ there. A repair committed in the scratch worktree would be left behind by step
 lens missed, or graded below its source, gets one rewording and two more runs:
 amend the rule-files commit, put the plants back on top, rebuild the bundle.
 If it fails again, stop rewording. A rule the lens still misses becomes `keep`
-with the reason, its source lines restored in the rule-files commit: it stays
-where it was, and the report says it could not be proven. A rule the lens
+with the reason, its source lines restored in the rule-files commit and the
+table row step 3 added for it removed there: it stays where it was and
+nowhere else, and the report says it could not be proven. A rule the lens
 still grades lower is read as softer than its author meant, and whether it
 should bind less is a person's decision: with one, record why and who agreed
 in `lowered`; without one, `keep` it too.
@@ -221,10 +255,13 @@ in `lowered`; without one, `keep` it too.
 ## 5. Gate
 
 ```sh
-bun <this-skill-dir>/check-ledger.ts review-report/rules-ledger.json
+bun <this-skill-dir>/check-ledger.ts review-report/rules-ledger.json --shipped <the rule-files commit>
 ```
 
-It exits non-zero, naming each row and what to do, when:
+Run it from your checkout, where the ledger is: the scratch worktree's
+commits are in the same repository. Without `--shipped` it reads the ledger
+against the old text only, which is the run step 2 asks for. It exits non-zero, naming each row and what to do,
+when:
 
 - the ledger names no file, or a non-blank line of an inventoried file (read
   at `base`) is in no row;
@@ -235,7 +272,25 @@ It exits non-zero, naming each row and what to do, when:
   reported it. It works out which rows moved from the rules table at `base`,
   so a row cannot be declared unmoved;
 - a `guard` or `prose only` row has no `emphasis`, or a hard rule's breach
-  was graded below `medium` with no `lowered` reason.
+  was graded below `medium` with no `lowered` reason;
+- with `--shipped`, a line the ledger keeps is gone from the file at that
+  commit, or a line it moved or deleted is still there. A line a `keep` row
+  shares with a moved one must have changed, and what is left of it is not
+  held; a rules-table row that stays the kind it was may stay as it is when
+  a second row on it moved. Lines are compared by their
+  words, so a formatter that re-pads a table or renumbers a list changes
+  nothing.
+
+It does not read the rules table you ship: that each moved rule has its row
+there, and no rule you kept has one, is yours to check against the ledger
+before the fast-forward, and the report says you did.
+
+A line it reports left behind this late was still in the rule files when its
+row was proven: remove it by amending the rule-files commit. When the row is
+`prose only`, the lens could read the rule from the old text, so put its
+plant back and run the lens twice more; a guard's proof stands, since a
+check does not read the rule files. A lost line is restored the same way and
+needs no new proof. Run the gate again on the amended commit.
 
 **Only on exit 0** does the old prose go: fast-forward the branch to the
 rule-files commit from step 4 (`git merge --ff-only <sha>`). Do not redo the
@@ -253,8 +308,9 @@ Lead with what a reader must act on, then the record:
 3. **What moved where**: counts per destination, then each `guard` with its
    enforcer and each `prose only` row with its reason.
 4. **Deleted**: each claim and why.
-5. **The rules-table diff** (`git diff <base> -- <the instruction file>`)
-   and the gate's summary line.
+5. **The rules-table diff** (`git diff <base> -- <the instruction file>`),
+   the gate's summary line, and that every moved rule has its row in the
+   table and no kept rule has one.
 6. How many rows still say `prose only`, against the budget above.
 
 ## Guardrails

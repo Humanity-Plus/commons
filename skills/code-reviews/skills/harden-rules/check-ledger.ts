@@ -6,14 +6,24 @@
 // reviews now graded lower, which nobody had decided. So the decision to
 // delete is a script's.
 //
-// Usage:  bun check-ledger.ts [<ledger>]     default: review-report/rules-ledger.json
+// Usage:  bun check-ledger.ts [<ledger>] [--shipped <commit>]
+//         default ledger: review-report/rules-ledger.json
 //         Run it inside the repository: the inventoried files are read from
 //         the ledger's `base` commit, since the conversion moves their lines.
+//         --shipped also reads them at the commit about to ship (field: the
+//         gate passed a tip that still held the old prose, because it read
+//         only the old text): a line the ledger keeps must still be there,
+//         and a line it moved or deleted must be gone. Lines are compared by
+//         their words, so re-padding a table changes nothing.
 //
 // Exit 0  every line is in a row, every row is one placed claim, every row
-//         whose home changed is proven, and no rule was lowered without a reason
+//         whose home changed is proven, no rule was lowered without a reason,
+//         and with --shipped the files to ship hold every line the ledger
+//         keeps and none it moved or deleted (the rules table that ships is
+//         not read)
 // Exit 1  problems, one per line on stderr, each naming what to do
-// Exit 2  the ledger could not be read at all
+// Exit 2  the ledger could not be read at all, or the command line is not
+//         one the gate takes
 //
 // The ledger:
 //   { "base": "<commit the inventory read>",
@@ -42,7 +52,7 @@ const HARD_SEVERITIES = new Set(["medium", "high", "critical"]);
 const BASE = /^[0-9a-f]{7,40}$/;
 const LIST_ITEM = /^(\s*)(?:[-*+]|\d+[.)])\s/;
 
-export type ProblemKind = "malformed" | "uncovered" | "unplaced" | "unproven" | "lowered";
+export type ProblemKind = "malformed" | "uncovered" | "unplaced" | "unproven" | "lowered" | "lost" | "leftover";
 export interface Problem {
   kind: ProblemKind;
   where: string;
@@ -91,6 +101,18 @@ function spansClaims(block: string[]): boolean {
   return items.length > 1 || tableLines.length > 1 || block.some((line) => line.trim() === "");
 }
 
+/**
+ * What a line says, apart from how it is laid out: a formatter re-pads every
+ * row of a table when one row is added and renumbers a list when an item
+ * goes, and neither moves a rule. Null for a line with no letter or digit
+ * (blank, a table's separator, a fence, a comment's delimiter): it states
+ * nothing, and the conversion writes such lines of its own.
+ */
+function lineKey(line: string): string | null {
+  if (!/[\p{L}\p{N}]/u.test(line)) return null;
+  return line.trim().replace(/^\d+(?=[.)]\s)/, "1").replace(/\s+/g, " ");
+}
+
 function proofProblem(destination: "guard" | "prose only", proof: unknown): string | null {
   if (!isRecord(proof)) {
     return "its home changed and it has no proof: plant one violation in the scratch worktree and record what happened in `proof`";
@@ -115,8 +137,17 @@ function proofProblem(destination: "guard" | "prose only", proof: unknown): stri
     : null;
 }
 
-/** Checks a parsed ledger. `readAtBase` returns a file's text at the ledger's base commit, or null. */
-export function checkLedger(ledger: unknown, readAtBase: (file: string) => string | null): Result {
+/**
+ * Checks a parsed ledger. `readAtBase` returns a file's text at the ledger's
+ * base commit, or null. `readShipped`, when given, returns it at the commit
+ * about to ship (null for a file that commit no longer has), and the files
+ * are then held to the ledger line by line.
+ */
+export function checkLedger(
+  ledger: unknown,
+  readAtBase: (file: string) => string | null,
+  readShipped?: (file: string) => string | null,
+): Result {
   const problems: Problem[] = [];
   const add = (kind: ProblemKind, where: string, message: string) => problems.push({ kind, where, message });
 
@@ -134,6 +165,11 @@ export function checkLedger(ledger: unknown, readAtBase: (file: string) => strin
   }
 
   const covered = new Map<string, Set<number>>([...sources.keys()].map((file) => [file, new Set<number>()]));
+  // Per file, the lines some row leaves in place and the lines some row takes away.
+  const staying = new Map<string, Set<number>>([...sources.keys()].map((file) => [file, new Set<number>()]));
+  const going = new Map<string, Set<number>>([...sources.keys()].map((file) => [file, new Set<number>()]));
+  // The lines a `keep` row holds: one a moved row shares had that row's words cut from it.
+  const kept = new Map<string, Set<number>>([...sources.keys()].map((file) => [file, new Set<number>()]));
   const tables = new Map([...sources].map(([file, lines]) => [file, tableRows(lines)]));
   const ids = new Set<string>();
   const counts = new Map<string, number>();
@@ -179,7 +215,12 @@ export function checkLedger(ledger: unknown, readAtBase: (file: string) => strin
       add("unplaced", where, "is a guard with no `home`: name the command or file that enforces it, as the rules table's Enforced by cell will");
     }
     if (destination !== "guard" && !text(row.reason)) add("unplaced", where, `is \`${destination}\` with no \`reason\``);
-    if (destination === "keep") return;
+    const stays = destination === "keep" || (first === last && tables.get(file)?.get(first) === destination);
+    for (let n = first; n <= last; n++) (stays ? staying : going).get(file)?.add(n);
+    if (destination === "keep") {
+      for (let n = first; n <= last; n++) kept.get(file)?.add(n);
+      return;
+    }
     if (spansClaims(lines.slice(first - 1, last))) {
       return add("unplaced", where, `spans more than one paragraph, list item or table row, so a second claim has no destination of its own: split it, one row per claim (only a \`keep\` row covers a stretch)`);
     }
@@ -191,7 +232,6 @@ export function checkLedger(ledger: unknown, readAtBase: (file: string) => strin
       add("lowered", where, "has no `emphasis` (hard or soft, as its source wrote it), so a lowering could not be seen");
     }
 
-    const stays = first === last && tables.get(file)?.get(first) === destination;
     if (stays) return;
     changed += 1;
     const unproven = proofProblem(destination, row.proof);
@@ -229,13 +269,73 @@ export function checkLedger(ledger: unknown, readAtBase: (file: string) => strin
     flush(previous);
   }
 
+  // A line is known by its words (`lineKey`), since the conversion moves line
+  // numbers. A line a `keep` row shares with a going one must change, since
+  // the going claim's words are cut from it by hand; what is left of it is not
+  // held. A rules-table row that stays the kind it was may stay as it is when
+  // a second row on it moved.
+  if (readShipped) {
+    for (const [file, lines] of sources) {
+      const mustStay = new Map<string, number[]>();
+      const mayStay = new Map<string, number>();
+      const mustGo = new Map<string, number[]>();
+      lines.forEach((line, index) => {
+        const n = index + 1;
+        const key = lineKey(line);
+        if (key === null) return;
+        const stays = staying.get(file)?.has(n) ?? false;
+        const goes = going.get(file)?.has(n) ?? false;
+        if (stays && goes && !kept.get(file)?.has(n)) mayStay.set(key, (mayStay.get(key) ?? 0) + 1);
+        else if (goes) mustGo.set(key, [...(mustGo.get(key) ?? []), n]);
+        else if (stays) mustStay.set(key, [...(mustStay.get(key) ?? []), n]);
+      });
+      const shipped = new Map<string, number>();
+      for (const line of (readShipped(file) ?? "").split("\n")) {
+        const key = lineKey(line);
+        if (key !== null) shipped.set(key, (shipped.get(key) ?? 0) + 1);
+      }
+      const excerpt = (key: string) => key.slice(0, 60);
+      for (const [key, at] of mustStay) {
+        const missing = at.length - (shipped.get(key) ?? 0);
+        if (missing > 0) {
+          add("lost", `${file}:${at[at.length - missing]}`, `is kept in the ledger and gone from the file about to ship ("${excerpt(key)}"): restore the line, give its row the destination it really got, or, when cutting a moved claim reworded it, widen that claim's \`lines\` over it`);
+        }
+      }
+      for (const [key, at] of mustGo) {
+        const allowed = (mustStay.get(key)?.length ?? 0) + (mayStay.get(key) ?? 0);
+        if ((shipped.get(key) ?? 0) > allowed) {
+          add("leftover", `${file}:${at[0]}`, `moved or was deleted in the ledger and is still in the file about to ship ("${excerpt(key)}"): remove the line, so the rule is stated once; or, when a \`keep\` row holds it too and cutting the moved claim did not change it, take it out of the moved row's \`lines\``);
+        }
+      }
+    }
+  }
+
   const placed = DESTINATIONS.map((d) => `${counts.get(d) ?? 0} ${d}`).join(", ");
-  const summary = `${ledger.rows.length} rows over ${sources.size} files: ${placed}; ${changed} changed home, ${proven} proven`;
+  const summary = `${ledger.rows.length} rows over ${sources.size} files: ${placed}; ${changed} changed home, ${proven} proven${readShipped ? "; no kept line lost, no moved line left behind" : ""}`;
   return { problems, summary };
 }
 
 if (import.meta.main) {
-  const path = process.argv[2] ?? "review-report/rules-ledger.json";
+  const args = process.argv.slice(2);
+  const flag = args.indexOf("--shipped");
+  const shipped = flag === -1 ? null : (args[flag + 1] ?? "");
+  if (flag !== -1) args.splice(flag, 2);
+  if (shipped !== null && !BASE.test(shipped)) {
+    console.error("check-ledger: --shipped needs the commit SHA about to ship (from `git rev-parse HEAD` in the scratch worktree)");
+    process.exit(2);
+  }
+  // `--shipped=<sha>` is not the flag: unrefused, it ran the gate without reading the commit, and passed.
+  const unknown = args.find((arg, index) => index > 0 || arg.startsWith("-"));
+  if (unknown !== undefined) {
+    console.error(`check-ledger: unknown argument ${unknown} (usage: check-ledger.ts [<ledger>] [--shipped <commit>])`);
+    process.exit(2);
+  }
+  // A SHA that names no commit reads as every rule file deleted, which a ledger with no kept line passes.
+  if (shipped !== null && Bun.spawnSync(["git", "cat-file", "-e", `${shipped}^{commit}`]).exitCode !== 0) {
+    console.error(`check-ledger: ${shipped} is not a commit in this repository`);
+    process.exit(2);
+  }
+  const path = args[0] ?? "review-report/rules-ledger.json";
   let ledger: unknown;
   try {
     ledger = JSON.parse(readFileSync(path, "utf8"));
@@ -244,15 +344,16 @@ if (import.meta.main) {
     process.exit(2);
   }
   const base = isRecord(ledger) ? text(ledger.base) : "";
-  const { problems, summary } = checkLedger(ledger, (file) => {
-    const shown = Bun.spawnSync(["git", "show", `${base}:${file}`]);
+  const readAt = (commit: string) => (file: string) => {
+    const shown = Bun.spawnSync(["git", "show", `${commit}:${file}`]);
     return shown.exitCode === 0 ? shown.stdout.toString() : null;
-  });
+  };
+  const { problems, summary } = checkLedger(ledger, readAt(base), shipped === null ? undefined : readAt(shipped));
   if (problems.length > 0) {
     for (const { where, message } of problems) console.error(`${where} ${message}`);
     const tally = (kind: ProblemKind) => problems.filter((problem) => problem.kind === kind).length;
     console.error(
-      `rules ledger: ${problems.length} problems (${tally("uncovered")} uncovered, ${tally("unplaced")} unplaced, ${tally("unproven")} unproven, ${tally("lowered")} lowered, ${tally("malformed")} malformed). The old prose stays.`,
+      `rules ledger: ${problems.length} problems (${tally("uncovered")} uncovered, ${tally("unplaced")} unplaced, ${tally("unproven")} unproven, ${tally("lowered")} lowered, ${tally("malformed")} malformed, ${tally("lost")} lost, ${tally("leftover")} left behind). The old prose stays.`,
     );
     process.exit(1);
   }

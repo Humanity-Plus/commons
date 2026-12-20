@@ -122,6 +122,11 @@ test("harden-rules names fix-the-class's entry point, and its prose and its gate
   expect(flat(consumers["review-pr"])).toContain(`**${band}**`);
   expect(gate).toContain('new Set(["medium", "high", "critical"])');
   expect(gate).toContain("Rules and what enforces them");
+  // the flag step 5 passes is one the gate takes, and the README shows it
+  // (field: the gate passed a tip that still held the old prose, reading only the base)
+  expect(read("harden-rules/SKILL.md")).toContain("check-ledger.ts review-report/rules-ledger.json --shipped <the rule-files commit>");
+  expect(gate).toContain('args.indexOf("--shipped")');
+  expect(read("harden-rules/README.md")).toContain("check-ledger.ts [ledger] [--shipped <commit>]");
 });
 
 // Gate selection is one rule: CI's set, each gate shown to cover the changed

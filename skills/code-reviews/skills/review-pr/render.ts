@@ -928,7 +928,8 @@ function systemChangeCard(r: Report): string {
       // An unenforced invariant is one the map marks `prose only`: the lens read
       // the diff against it and nothing else would have failed, so it must not
       // look as settled as one a test holds.
-      const unenforced = new Set(p.invariantsUnenforced ?? []);
+      const broken = new Set(p.invariantsViolated ?? []);
+      const unenforced = new Set((p.invariantsUnenforced ?? []).filter((i) => !broken.has(i)));
       const touched = [...new Set([...(p.invariantsTouched ?? []), ...unenforced])]
         .map((i) =>
           unenforced.has(i)

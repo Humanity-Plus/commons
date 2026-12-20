@@ -48,8 +48,10 @@ exact file paths in the `files` array and exact code quotes inside `findings`.
 
 The orchestrator skips this lens (objective conditions) when the base branch has
 no `primitives.yaml` anywhere under `docs/` — skip note: *"no primitives map —
-run map-primitives"* — or when every changed file is a test or documentation —
-skip note: *"test-only or docs-only diff"*. At the medium tier it may share a
+run map-primitives"* — or when every changed file is a test or documentation
+and none of them is in a primitive's `sources` — skip note: *"test-only or
+docs-only diff"*. A test the map lists as a source is a guard, and a diff that
+changes it is yours to read. At the medium tier it may share a
 seat with `intent` and `preflight`; it still answers into its own output.
 
 ## Steps
@@ -57,7 +59,10 @@ seat with `intent` and `preflight`; it still answers into its own output.
 1. **Map changed paths → primitives** via each primitive's `sources`. A source
    entry that is a directory matches every path under it. Collect the touched
    primitives; paths matching no primitive are simply outside the map (not a
-   finding by themselves).
+   finding by themselves). One exception: a changed file outside every
+   `sources` list that **writes** a mapped primitive — creates, updates or
+   deletes it — touches that primitive too (`composes`), so step 4 reads the
+   new or changed writer against its invariants.
 2. **Classify each touched primitive** — one word, Kent C. Dodds' scale:
    - `composes` — the diff *uses* the primitive (reuses its existing
      constants/validators/components/tools) without changing its declaration
@@ -88,22 +93,30 @@ seat with `intent` and `preflight`; it still answers into its own output.
      existing OrderStatus values inline instead of importing them."*).
    - `duplicates` (optional, only when `status: "duplicated"`): short list of
      what was duplicated.
-4. **Check invariants.** For each touched primitive, check its `invariants`.
-   An entry is either a plain string or `{ rule, enforced_by }`; the text you
-   quote is the string, or `rule`.
+4. **Check invariants.** For each touched primitive, check its `invariants`:
    - Put invariants the diff **plausibly breaks, weakens, or contradicts** in
-     `invariantsViolated` (and file an **Invariant break** finding). A diff
-     that deletes or loosens the check an entry names in `enforced_by` weakens
-     that invariant, whatever the rest of the diff does.
-   - Put invariants the diff touches and **upholds** (or updates cleanly) in
-     `invariantsTouched` — these render as checked/informational, never as
-     false-alarm warnings.
-   - Of those, repeat in `invariantsUnenforced` every one whose entry says
-     `enforced_by: prose only`. Nothing would have failed had the diff broken
-     it, so your reading is the only check it got: read **every** changed
-     writer of that primitive against it, not only the nearest hunk, before
-     you call it upheld. A plain-string entry's enforcement is unknown — leave
-     it out of this list.
+     `invariantsViolated` (and file an **Invariant break** finding). Two
+     shapes are easy to miss. A diff that **deletes or loosens a test or guard
+     in the primitive's `sources`** weakens the invariant it held, whatever
+     the rest of the diff does; the prose map names the guard beside its
+     invariant, and where it does not, what the guard asserted tells you. And
+     a diff that **adds a writer** of the
+     primitive is read against every invariant: a guard each writer has to
+     call does not cover a writer added later.
+   - Put invariants the diff could have broken and **upholds** (or updates
+     cleanly) in `invariantsTouched` — these render as checked/informational,
+     never as false-alarm warnings. An invariant the changed code has no
+     bearing on goes in neither list.
+   - Of the upheld ones, repeat in `invariantsUnenforced` — the same string, character
+     for character — every one the base map lists under the primitive's
+     `unenforced` key. Nothing would have failed had the diff broken it, so
+     your reading is the only check it got: read **every** changed writer of
+     that primitive against it, not only the nearest hunk, before you call it
+     upheld. Leave one out when you can see its new guard in this diff and
+     the diff takes it out of `unenforced` in the map; say so in the
+     primitive's `note`. A
+     primitive with no `unenforced` key has not been classified: its
+     enforcement is unknown, and nothing of it goes in this list.
 5. **Raise drift findings** (normal Finding objects, `lens: "primitives"`):
    - **Re-declared values** — the diff writes an inline literal union, enum,
      or option list duplicating a mapped primitive's values instead of

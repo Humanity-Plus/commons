@@ -117,11 +117,19 @@ function buildBlock(report: any, login = ""): string {
     ? `${sc.duplicationCheck.status === "duplicated" ? "⚠ **Duplicates an existing primitive**" : "✓ **No duplicate primitives**"}: ${plain(sc.duplicationCheck.summary)}`
     : "";
 
+  // An invariant the map lists as unenforced was checked by a reader and by
+  // nothing else; the recap says so, as the report's card does.
   const invariants = prims
-    .flatMap((p) => [
-      ...(p.invariantsViolated || []).map((i: string) => `> ⚠ **${plain(p.name || p.id)}**: ${plain(i)}`),
-      ...(p.invariantsTouched || []).map((i: string) => `> ⚠ **${plain(p.name || p.id)}**: ${plain(i)}`),
-    ])
+    .flatMap((p) => {
+      const violated: string[] = p.invariantsViolated || [];
+      const unenforced: string[] = (p.invariantsUnenforced || []).filter((i: string) => !violated.includes(i));
+      const touched = [...new Set([...(p.invariantsTouched || []), ...unenforced])];
+      const name = plain(p.name || p.id);
+      return [
+        ...violated.map((i) => `> ⚠ **${name}**: ${plain(i)}`),
+        ...touched.map((i) => `> ⚠ **${name}**: ${plain(i)}${unenforced.includes(i) ? " _(nothing enforces it)_" : ""}`),
+      ];
+    })
     .join("\n");
 
   const mapLine =

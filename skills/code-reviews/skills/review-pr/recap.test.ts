@@ -71,6 +71,20 @@ test("long invariants clip on a word boundary with an ellipsis, not mid-word", (
   expect(prefix.length).toBeLessThanOrEqual(160);
 });
 
+test("an invariant nothing enforces is marked, a broken one is never also marked upheld", () => {
+  const r = JSON.parse(JSON.stringify(report));
+  const prd = r.systemChange.primitives[0];
+  prd.invariantsTouched = ["Enforced by a test.", "Held by convention."];
+  prd.invariantsUnenforced = ["Held by convention.", "Listed only as unenforced.", "Broken here."];
+  prd.invariantsViolated = ["Broken here."];
+  const block = buildBlock(r as any);
+  expect(block).toContain("> ⚠ **PRD**: Enforced by a test.\n");
+  expect(block).toContain("**PRD**: Held by convention. _(nothing enforces it)_");
+  expect(block).toContain("**PRD**: Listed only as unenforced. _(nothing enforces it)_");
+  expect(block.match(/Broken here\./g)?.length).toBe(1);
+  expect(block).not.toContain("Broken here. _(nothing enforces it)_");
+});
+
 test("buildBlock with nothing touched emits a one-line recap, no diagram, no table", () => {
   const empty = { ...report, systemChange: { ...report.systemChange, overall: "composes", primitives: [], added: [] } };
   const block = buildBlock(empty);

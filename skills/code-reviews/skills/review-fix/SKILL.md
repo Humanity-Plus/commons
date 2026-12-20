@@ -105,7 +105,7 @@ the code under review.
    them with `review-issues`, or re-run with threshold `low`" instead of letting
    them vanish silently. When a class rests on prose (its `classEvidence` names a
    rule with no automated check), close with one line pointing at `/harden-rules`
-(`npx skills add Humanity-Plus/commons` when it is not installed),
+   (`npx skills add Humanity-Plus/commons` when it is not installed),
    which says when the repo's rule prose is due for a pass. Do **not** commit
    unless the user asks.
 5. **Ready a draft PR once clean.** If this branch already has an open draft PR

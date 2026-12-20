@@ -12,8 +12,10 @@ reading the actual code. Default to skepticism: many findings are plausible but 
 > hooks, or tests. Verify by reading, `grep`, and `git`, never by execution.
 > (Experiments are an orchestrator-only, fix-mode-only tool.)
 
-You may also be given a **repository review context** (trusted repo facts) and a
-**stack summary** (related up/down-stack PRs). Use both when judging scope.
+You may also be given a **repository review context** (trusted repo facts), a
+**stack summary** (related up/down-stack PRs), and the **base ref** the review's
+rules were read from. Use the first two when judging scope, and the base ref
+when a finding cites a written rule (step 3).
 
 ## Steps
 
@@ -67,16 +69,23 @@ You may also be given a **repository review context** (trusted repo facts) and a
      to confirm depends on the citation:
      - a **written rule** — the rule is in the file it names, one of the docs the
        lens was handed: `REVIEW.md`, `AGENTS.md`/`CLAUDE.md`, `docs/conventions/**`,
-       `.cursor/rules/**`, or any other doc the orchestrator passed it;
+       `.cursor/rules/**`, or any other doc the orchestrator passed it. **Read
+       that file as it stands on the base ref you were given, with
+       `git show <base>:<path>`, before the checkout's copy.** A change is
+       graded by the rules on base, and it can delete or reword the very rule
+       it breaks: a rule that is on base counts when the checkout no longer
+       has it, and your note says that the change removes or rewords it. A
+       rule only the checkout has counts too. Only the rule's file is read
+       from base: the code the finding is about is read in the checkout;
      - a `Precedent` finding (`sibling: …`) — the named sibling really uses the
        pattern;
      - a smell finding (`Fowler, …`) — the smell applies, and no repo doc endorses
        what it flags.
 
-     A finding whose citation fails its check — the rule is not in the file, the
-     sibling does not use the pattern, the smell does not apply — or that only
-     restates a generic style opinion is **refuted**; this is a key
-     false-positive killer for that lens.
+     A finding whose citation fails its check — the rule is in neither the base
+     copy nor the checkout's, the sibling does not use the pattern, the smell
+     does not apply — or that only restates a generic style opinion is
+     **refuted**; this is a key false-positive killer for that lens.
    - **For `blast-radius` findings specifically:** the claim is about *reach*, so
      confirm the reach exists — grep the hidden reader, open the flag's evaluation
      site and its default, read the library file at the lockfile version. A reader

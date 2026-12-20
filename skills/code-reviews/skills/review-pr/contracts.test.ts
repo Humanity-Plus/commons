@@ -380,3 +380,47 @@ test("interrogate's default, the triage flag it reads, and the second-family arg
   expect(pr).not.toContain("only with the `interrogate[=N]` arg");
 });
 
+// The lenses read the repo's rules from the base ref, and a change can delete
+// or reword the rule it breaks (a repo turning rule prose into tests does it
+// in one diff). A skeptic that reads only the checkout finds no rule and
+// refutes a valid finding, so the brief hands over the base ref and verify.md
+// says to read the rule's file from it. Both must hold: one without the other
+// is a ref nobody uses, or a command with nothing to fill it in.
+test("a cited rule is looked up on the base ref: the brief hands it over and verify.md reads from it", () => {
+  const LOOKUP = "`git show <base>:<path>`";
+  const verify = flat(read("review-pr/verify.md"));
+  expect(verify).toContain("and the **base ref** the review's rules were read from");
+  expect(verify).toContain(`with ${LOOKUP}, before the checkout's copy`);
+  expect(verify).toContain("a rule that is on base counts when the checkout no longer has it");
+  expect(verify).toContain("the rule is in neither the base copy nor the checkout's");
+  expect(verify, "a rule missing from the checkout alone must not refute").not.toContain("the rule is not in the file");
+  const raw = consumers["review-pr"];
+  const phase3 = flat(raw.slice(raw.indexOf("### Phase 3 — Verify"), raw.indexOf("### Phase 3.5")));
+  expect(phase3).toContain("**A cited rule is looked up on base, whoever checks it.**");
+  expect(phase3).toContain(`answered with ${LOOKUP} before the checkout's copy`);
+  expect(phase3).toContain("the **base ref** (`<base>`)");
+  expect(phase3).toContain("The citation fails only when the rule is in neither copy.");
+});
+
+// A finding kept alive by a rule the change removed looks like any other
+// breach, and a verdict's note travels in no field. So the fact is one line of
+// the finding's evidence: review-pr writes it and keeps it through dedupe,
+// resolve-review finds it wherever it sits and asks where the rule went before
+// it edits code back toward a rule the author may have retired.
+test("a rule the change removes is said in the finding's evidence, and the fixer acts on that line", () => {
+  const raw = consumers["review-pr"];
+  const phase3 = flat(raw.slice(raw.indexOf("### Phase 3 — Verify"), raw.indexOf("### Phase 3.5")));
+  const LINE = '*"Rule read from `<base>`; this change removes or rewords it."*';
+  expect(phase3).toContain(`append one line to the finding's \`evidence\`, with the ref's name in place of \`<base>\`: ${LINE}`);
+  expect(phase3).toContain("when Phase 4's dedupe merges it into another, carry the line over");
+  const fixer = flat(consumers["resolve-review"]);
+  expect(fixer).toContain(`whose \`evidence\` carries the line \`review-pr\` adds, ${LINE}`);
+  expect(fixer, "dedupe appends lines after it, so the line is not always last").not.toContain("ends with the line");
+  expect(fixer).toContain("**A rule this branch removes — check before you apply.**");
+  // The verify pass that writes the line skips low/nitpick findings, which is
+  // every conventions finding in a repo that caps craft at `low`. So the fixer
+  // selects them without `verified` and reads the cited file itself.
+  expect(flat(raw)).toContain("(skip `low`/`nitpick` to save budget)");
+  expect(fixer).toContain("they carry no `verified` field: the second bullet, and a threshold of `low` or `nitpick`, select them without it");
+  expect(fixer).toContain("So does one whose `rule` names a file that no longer holds that rule in your checkout");
+});

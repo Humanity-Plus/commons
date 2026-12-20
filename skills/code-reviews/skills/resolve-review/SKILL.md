@@ -98,13 +98,15 @@ working tree, so the boundary moves:
    - `area`, `regradeNote`, `source` — context only; no effect on fixing.
 3. **Load the repo's rules** if present (`REVIEW.md`, `docs/conventions/**`, `AGENTS.md`)
    so fixes match house style — the same context `review-pr` used.
-4. **Select the set to fix** from the `verified` findings that are not `folded`,
-   minus any filter:
-   - every finding at/above the threshold (default `medium`);
+4. **Select the set to fix** from the findings that are not `folded`, minus
+   any filter:
+   - every `verified` finding at/above the threshold (default `medium`);
    - when the user named no threshold, also every finding of the `conventions`
      lens (`lens: "conventions"`) whose `rule` cites a **repo-authored** rule — a
      file of this repository: a path under `docs/` or `.cursor/rules/`, an
-     `AGENTS.md` or `CLAUDE.md` at any depth, `REVIEW.md` — at any severity. It
+     `AGENTS.md` or `CLAUDE.md` at any depth, `REVIEW.md` — at any severity. The
+     path decides: a file this branch deletes still counts, and Phase 1 asks
+     where its rule went. It
      is the test `review-pr` uses to mark a prose-only rule a class. A
      `sibling: …` precedent, a `Fowler, …`
      smell citation, a framework's own documentation, and a finding with no
@@ -117,6 +119,10 @@ working tree, so the boundary moves:
    A threshold the user names is exact and switches the second bullet off:
    `medium` selects medium and above and nothing else, `low` selects every `low`
    and above.
+   `review-pr` does not send `low`/`nitpick` findings to its verify pass, so
+   they carry no `verified` field: the second bullet, and a threshold of `low`
+   or `nitpick`, select them without it. Nobody refute-tested such a finding,
+   so re-verify it fully before editing, as for `verifiedBy: advisory`.
    `folded: true` findings stay out of both bullets, whatever their severity or
    rule — the review's arbiter already judged them outside the report budget.
    Include them only when the user names them (e.g. "fix everything, folded
@@ -148,6 +154,22 @@ Classify each selected finding:
   decision, not a repair — even when the fix is one line. Prepare the exact patch,
   put it in the hand-back as *"decision needed: applying this changes behavior —
   here's the ready diff"*, and mark the ledger row `skipped (product decision)`.
+- **A rule this branch removes — check before you apply.** A `conventions`
+  finding whose `evidence` carries the line `review-pr` adds, *"Rule read from
+  `<base>`; this change removes or rewords it."* (the base ref's name stands
+  where `<base>` does), breaks a rule that is on base and no longer, as
+  written, in your checkout. So does one whose `rule` names a file that no
+  longer holds that rule in your checkout: `review-pr` adds the line in its
+  verify pass, which `low`/`nitpick` findings skip, so read the cited file
+  yourself for every rule-cited finding in the set. Look for where the rule
+  went. If the branch still holds it in another form (the test, lint or type
+  it became, a row of the rule table, `REVIEW.md`), fix the finding like any
+  other. If the branch dropped or loosened the rule and nothing replaces it,
+  whether the rule still applies is the author's decision, not a repair:
+  prepare the patch, hand it back as *"decision needed: this change removes
+  the rule the finding cites — keep the rule and apply this, or keep the
+  removal"*, and mark the ledger row `skipped (product decision)`. A finding
+  handed back this way is not hardened as a class.
 - **Advisory — hand back, don't auto-edit** — `intent` (PR-description/disclosure: a
   human decides whether to split or document, not a code edit), most `preflight` (deploy
   actions like "set `STRIPE_SECRET_KEY` in prod" or "run the migration" happen outside

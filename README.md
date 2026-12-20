@@ -133,7 +133,8 @@ a reference for every skill.
 
 **Make it yours.** The toolkit works out of the box, but its real configuration is
 four repo-owned artifacts: a `REVIEW.md` with the facts a diff can't tell a reviewer,
-written convention docs the review cites rule-by-rule, a `primitives.yaml` map
+written rules the review cites one by one (a rule table in `AGENTS.md`, or
+convention docs), a `primitives.yaml` map
 of your system's building blocks, and a `verify-<app>` skill that knows how to run
 your app and prove its features. All four can be drafted by an agent, then
 **review and curate them yourself**; they're trusted context, and a wrong line

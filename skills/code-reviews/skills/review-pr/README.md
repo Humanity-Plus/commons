@@ -390,6 +390,39 @@ card (`na` = area not touched / not applicable).
 When the repo has no convention docs, the lens is skipped and says so in *Scope &
 limitations*. See `SKILL.md` and `lenses/conventions.md`.
 
+The verify step looks a cited rule up on the base branch as well, so a PR that
+deletes or rewords a rule and breaks it in the same diff still gets the finding,
+with a line saying that the change removes or rewords the rule.
+
+### Where to keep your rules
+
+Start with three places, one job each:
+
+1. **Tests, lints and types** for every rule a machine can check. CI enforces
+   them on every PR, and the lens leaves alone what CI enforces while those
+   checks pass.
+2. **A `## Rules and what enforces them` table in `AGENTS.md`**, one row per
+   rule: the rule, and the command or file that enforces it, or `prose only`
+   with the reason where nothing does. The `prose only` rows are the rules a
+   review has to catch. A finding at `medium` or higher against one is marked
+   as a class, which `resolve-review` hardens with `fix-the-class`.
+3. **`REVIEW.md`** for what only a reviewer can judge: what counts as
+   Important, what not to report, the invariants to check on every PR.
+
+```markdown
+## Rules and what enforces them
+
+| Rule | Enforced by |
+|---|---|
+| Status values are declared once, in `src/domain/status.ts` | `bun test src/domain/status.test.ts` (fails on an inline enum) |
+| Prefer the smallest reproducing fixture | prose only: judgment call, see PR #112 |
+```
+
+A `docs/conventions/` folder, one short file per topic, is supported too: the
+lens reads it from the base branch and cites it rule by rule. Keep one if it
+serves you. We no longer start there, because a rule a check enforces does not
+depend on anyone reading it, and the table shows which rules still do.
+
 ## Stack-aware review (dependent / stacked PRs)
 
 Reviewing a PR in isolation can flag a defect as must-fix when a PR **stacked on top**

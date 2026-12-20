@@ -156,9 +156,12 @@ The [setup guide](https://www.humanityplus.solutions/commons/plugins#review-setu
 1. Commit a **`REVIEW.md`** at your repo root — [`REVIEW.example.md`](skills/review-pr/REVIEW.example.md)
    is the skeleton, [`REVIEW.worked-example.md`](skills/review-pr/REVIEW.worked-example.md)
    shows what a mature one looks like after months of real reviews.
-2. Write your conventions down in **`docs/conventions/`**, one short file per
-   topic — the conventions lens cites them rule by rule, and reports nothing it
-   can't cite.
+2. Give every rule a home. Make it a **test, a lint or a type** where a machine
+   can check it; list it in a **`## Rules and what enforces them`** table in
+   `AGENTS.md`, with `prose only` where nothing enforces it; and keep
+   `REVIEW.md` for what only a reviewer can judge. The conventions lens cites
+   those rule by rule, and reports nothing it can't cite. A `docs/conventions/`
+   folder, one short file per topic, is read the same way if you keep one.
 3. Run **`/map-primitives`** once to generate `primitives.yaml` — the primitives
    lens then flags every PR that invents a shape your system already has.
 4. Optional: the [pre-PR hook](hooks/README.md) blocks `gh pr create` until a fresh

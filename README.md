@@ -10,8 +10,8 @@ adapt them to your team.
 
 Two ways in, two philosophies, **pick one**. The skills CLI copies editable skill
 files into your agent, so you can hack on them and make them your own; the Claude
-Code plugins install the Review Toolkit and Code Publish bundles as managed
-plugins. Installing both lanes leaves you with the same skills twice.
+Code plugins install the Review Toolkit, Code Publish, and Agentic Workflows
+bundles as managed plugins. Installing both lanes leaves you with the same skills twice.
 
 ### Option 1: skills CLI (any agent, editable files)
 
@@ -53,6 +53,10 @@ claude plugin install hp-review-toolkit@humanity-plus
 claude plugin install hp-code-publish@humanity-plus
 ```
 
+```bash
+claude plugin install hp-agentic-workflows@humanity-plus
+```
+
 (Inside a session: `/plugin marketplace add Humanity-Plus/commons`, then
 `/plugin install <name>@humanity-plus`.) Plugin skills are namespaced, invoke
 them as `/hp-review-toolkit:review-pr`, `/hp-code-publish:create-pr`, and so on.
@@ -74,6 +78,7 @@ third-party marketplace like this one needs the marketplace pre-approved in
 ```json
 {
   "enabledPlugins": {
+    "hp-agentic-workflows@humanity-plus": true,
     "hp-code-publish@humanity-plus": true,
     "hp-review-toolkit@humanity-plus": true
   },
@@ -169,6 +174,18 @@ reconstructing the motivation from the diff.
 Prepends a one-line attribution header to agent-authored GitHub comments, issues,
 and replies so humans and agents can tell them apart from the account owner's own
 words.
+
+### Agentic workflows
+
+Skills for working with coding agents across threads, when the work outlives
+your memory of it. Also installable as the `hp-agentic-workflows` plugin
+([bundle README](skills/agentic-workflows/README.md)).
+
+**[catch-up](skills/agentic-workflows/skills/catch-up/SKILL.md)**
+Say "catch me up" in a thread you no longer remember. It rebuilds the goal, the
+decisions that still matter, and who is waiting on whom; re-checks what the
+thread claimed against live git and GitHub state; closes out finished work and
+settles the thread; and ends with one next step.
 
 ### Design systems
 

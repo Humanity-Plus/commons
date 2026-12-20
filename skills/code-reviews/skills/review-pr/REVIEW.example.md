@@ -76,9 +76,14 @@ callbacks; avoid unchecked `as` casts outside a validation boundary.
 <!--
   Optional: reassign the review-pr skill's subagent roles to model capability tiers
   (fast | balanced | strongest). Roles: triage, lens, seams, blast-radius, adversary,
-  verify, arbiter, holistic — defaults and what each does are in the skill's SKILL.md. Tiers resolve to whatever
+  verify, arbiter, grader, holistic — defaults and what each does are in the skill's SKILL.md. Tiers resolve to whatever
   models the host tool offers, so this survives model churn; an exact model id also
   works but will go stale. Delete this section to use the defaults.
+
+  One line here is not a role: `second: <runner>[:<model>]` names another vendor's
+  agent CLI (for example `second: agy`) as this repo's second model family. It then
+  grades merge readiness beside the host, reads each change once, and takes one
+  adversary seat, and that vendor receives what those seats read.
 -->
 
 - arbiter: strongest
@@ -89,7 +94,8 @@ callbacks; avoid unchecked `as` casts outside a validation boundary.
 <!--
   Optional, and a real security decision: `execution: collaborators` lets the
   review skill EXECUTE this repo's PRs on reviewers' machines (baseline checks,
-  experiments, merged-tree gates) when the PR author has write access here and
+  experiments, merged-tree gates, and adversary seats on behavioural changes
+  of medium size and up) when the PR author has write access here and
   the head branch lives in this repo — never forks. For teams reviewing each
   other's PRs in a private org. The skill reads this from the base branch only,
   so a PR can't grant itself trust. To opt in, move the line below out of its
@@ -101,7 +107,8 @@ callbacks; avoid unchecked `as` casts outside a validation boundary.
 <!--
   A second, separate decision: `runners: agy, codex` names the other vendors'
   agent runners that may read this repo's code as review seats (the review
-  skill's `panel` arg, and an `interrogate` seat on an external runner). Each
+  skill's `panel` and `second` args: a reading seat, a readiness grader, and an
+  adversary seat that also runs the code). Each
   name is a provider that receives what its seat reads. Reviewers on their own
   repos need no line; on this repo, a reviewer who is not its owner gets such a
   seat only when the runner is named here. Read from the base branch only.

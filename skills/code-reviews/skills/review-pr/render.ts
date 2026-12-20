@@ -26,7 +26,8 @@
  *     "interrogate"?: {          // per-seat ledger when the interrogate branch ran
  *       "adversaries": [{ "seat": string, "runner": string, "brief": string,
  *                         "findings": number, "kept": number, "dropped": number, "droppedWhy"?: string }],
- *       "interrogateOnly"?: number, "both"?: number },
+ *       "interrogateOnly"?: number, "both"?: number,
+ *       "why"?: "predicate" | "arg" },  // what turned the branch on
  *     "panel"?: {                // per-seat ledger when the panel branch ran: one read-only
  *                                // generalist seat per external runner (another model family)
  *       "seats": [{ "runner": string, "model"?: string, "findings": number,
@@ -34,8 +35,14 @@
  *                   "failed"?: string }],  // failed = why a seat produced nothing
  *       "panelOnly"?: number, "both"?: number }  // panelOnly = found by no host seat
  *   },
- *   "verdict": { "decision": "approve"|"comment"|"request-changes",
- *                "confidence": "high"|"medium"|"low", "summary": string },
+ *   "verdict": { "decision": "approve"|"comment"|"request-changes", "summary": string },
+ *   "readiness"?: {            // merge-readiness grade (Phase 3.6): how far the change can
+ *                              // be trusted once merged, from what was run
+ *     "grade": "high"|"medium"|"low",            // the lower grader's
+ *     "couldBreak"?: string, "exercised"?: string[], "unproven"?: string[], "raiseBy"?: string[],
+ *     "graders"?: [{ "runner": string, "model"?: string, "grade"?: string, "reason"?: string,
+ *                    "capped"?: string, "failed"?: string }],
+ *     "gap"?: string },        // what the lower grader counted that the other did not
  *   "triage": {
  *     "groups": [{ "name": string, "risk": "high"|"medium"|"low",
  *                  "reason": string, "files": [{ "path": string, "status": string }] }],
@@ -205,6 +212,7 @@ interface Meta {
     }>;
     interrogateOnly?: number;
     both?: number;
+    why?: string;
   };
   panel?: {
     seats?: Array<{ runner: string; model?: string; findings?: number; kept?: number; dropped?: number; droppedWhy?: string; failed?: string }>;
@@ -260,9 +268,29 @@ interface BlastRadius {
   preMerge?: string;
 }
 
+interface Grader {
+  runner: string;
+  model?: string;
+  grade?: string;
+  reason?: string;
+  capped?: string;
+  failed?: string;
+}
+
+interface Readiness {
+  grade: string;
+  couldBreak?: string;
+  exercised?: string[];
+  unproven?: string[];
+  raiseBy?: string[];
+  graders?: Grader[];
+  gap?: string;
+}
+
 interface Report {
   meta: Meta;
-  verdict: { decision: string; confidence: string; summary: string };
+  verdict: { decision: string; summary: string };
+  readiness?: Readiness;
   triage: { groups: any[]; skipped: string[] };
   scorecard?: ScoreItem[];
   systemChange?: SystemChange;
@@ -274,7 +302,7 @@ interface Report {
 // ---------- input validation ----------
 // Fail LOUDLY on a structurally malformed report. The defensive defaults in main
 // are for genuinely ABSENT sections; silently "repairing" wrong shapes (e.g. a
-// flat string `verdict`) renders "undefined · undefined confidence" instead of an
+// flat string `verdict`) renders "undefined" in the header instead of an
 // error — a field-reported failure mode. Returns a list of problems; empty = ok.
 export function validateReport(r: any): string[] {
   const isObj = (v: any) => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -284,10 +312,50 @@ export function validateReport(r: any): string[] {
   if (r.verdict !== undefined) {
     if (!isObj(r.verdict))
       errs.push(
-        `verdict must be an object { decision, confidence, summary } — got ${Array.isArray(r.verdict) ? "array" : typeof r.verdict}`
+        `verdict must be an object { decision, summary } — got ${Array.isArray(r.verdict) ? "array" : typeof r.verdict}`
       );
     else if (typeof r.verdict.decision !== "string" || !r.verdict.decision)
       errs.push('verdict.decision is missing — expected "approve" | "comment" | "request-changes"');
+  }
+  if (r.readiness !== undefined) {
+    const grades = Object.keys(READINESS).join(" | ");
+    if (!isObj(r.readiness)) errs.push("readiness must be an object { grade, … }");
+    else {
+      const rd = r.readiness;
+      if (!readinessOf(rd.grade)) errs.push(`readiness.grade "${rd.grade}" is not one of ${grades}`);
+      // The card and the published line call string methods on these, so a
+      // wrong type or a blank is refused here, by name, before either reads it.
+      const text = (v: unknown) => typeof v === "string" && v.trim() !== "";
+      for (const k of ["exercised", "unproven", "raiseBy"])
+        if (rd[k] !== undefined && !(Array.isArray(rd[k]) && rd[k].every(text)))
+          errs.push(`readiness.${k} must be an array of non-empty strings`);
+      for (const k of ["couldBreak", "gap"])
+        if (rd[k] !== undefined && !text(rd[k])) errs.push(`readiness.${k} must be a non-empty string`);
+      if (rd.graders !== undefined && !Array.isArray(rd.graders)) errs.push("readiness.graders must be an array");
+      else
+        for (const g of rd.graders ?? []) {
+          if (!isObj(g) || !text(g.runner)) {
+            errs.push("readiness.graders: each entry is an object with a runner");
+            continue;
+          }
+          for (const k of ["model", "reason", "capped", "failed"])
+            if (g[k] !== undefined && !text(g[k])) errs.push(`readiness.graders: ${g.runner}'s ${k} must be a non-empty string`);
+          // A failed seat gave no grade, whatever its entry carries.
+          if (g.failed) continue;
+          if (g.grade === undefined) errs.push(`readiness.graders: ${g.runner} has neither a grade nor a failed reason`);
+          else if (!readinessOf(g.grade)) errs.push(`readiness.graders: ${g.runner}'s grade "${g.grade}" is not one of ${grades}`);
+        }
+      // Two rules of the grade a model can forget and a reader cannot see broken:
+      // the lowest grader's grade stands, and a grade below high says what raises it.
+      const rank = Object.keys(READINESS); // high, medium, low
+      const given = (Array.isArray(rd.graders) ? rd.graders : [])
+        .filter((g: any) => isObj(g) && !g.failed && readinessOf(g.grade))
+        .map((g: any) => rank.indexOf(g.grade));
+      if (readinessOf(rd.grade) && given.length && rank.indexOf(rd.grade) !== Math.max(...given))
+        errs.push(`readiness.grade "${rd.grade}" is not the lowest grader's ("${rank[Math.max(...given)]}")`);
+      if (readinessOf(rd.grade) && rd.grade !== "high" && !(Array.isArray(rd.raiseBy) && rd.raiseBy.length))
+        errs.push(`readiness.raiseBy is empty: a "${rd.grade}" grade says what would raise it`);
+    }
   }
   if (r.findings !== undefined && !Array.isArray(r.findings)) errs.push("findings must be an array");
   else
@@ -386,6 +454,14 @@ const VERDICT: Record<string, { label: string; color: string }> = {
   comment: { label: "Comment", color: "var(--warn)" },
   approve: { label: "Approve", color: "var(--ok)" },
 };
+
+const READINESS: Record<string, { label: string; color: string }> = {
+  high: { label: "High", color: "var(--ok)" },
+  medium: { label: "Medium", color: "var(--warn)" },
+  low: { label: "Low", color: "var(--danger)" },
+};
+export const readinessOf = (grade: unknown) =>
+  typeof grade === "string" && Object.hasOwn(READINESS, grade) ? READINESS[grade] : undefined;
 
 // ---------- helpers ----------
 const esc = (s: unknown): string =>
@@ -852,12 +928,55 @@ function zombiesKey(): string {
 }
 
 // ---------- sections ----------
-function verdictBadge(v: Report["verdict"]): string {
+function verdictBadge(r: Report): string {
+  const v = r.verdict;
   const meta = VERDICT[v.decision] ?? { label: v.decision, color: "#8b8d98" };
+  const grade = readinessOf(r.readiness?.grade);
   return `<div class="verdict" style="--vc:${meta.color}">
     <span class="verdict-label">${esc(meta.label)}</span>
-    <span class="verdict-conf">${esc(v.confidence)} confidence</span>
+    ${grade ? `<span class="verdict-readiness">Merge readiness: ${esc(grade.label)}</span>` : ""}
   </div>`;
+}
+
+// Merge readiness (Phase 3.6): how far the change can be trusted once merged,
+// built from what the run exercised. The verdict says what the review found;
+// this says what stands behind a change even when the review found nothing.
+function readinessCard(r: Report): string {
+  const rd = r.readiness;
+  const m = r.meta;
+  const g = readinessOf(rd?.grade);
+  if (!rd || !g) return "";
+  const list = (title: string, cls: string, mark: string, items?: string[]) =>
+    items?.length
+      ? `<div class="rd-col"><h3>${title}</h3><ul class="rd-list ${cls}">${items
+          .map((i) => `<li><span class="rd-mark">${mark}</span><span>${renderInline(i, m)}</span></li>`)
+          .join("")}</ul></div>`
+      : "";
+  const graders = (rd.graders ?? [])
+    .map((x) => {
+      const who = `${esc(x.runner)}${x.model ? ` · ${esc(x.model)}` : ""}`;
+      const xg = readinessOf(x.grade);
+      const said = x.failed
+        ? `<span class="rd-failed">no grade — ${renderInline(x.failed, m)}</span>`
+        : `<span class="sc-pill" style="--pc:${xg?.color ?? "var(--muted)"}">${esc(xg?.label ?? "?")}</span>${
+            x.reason ? `<span class="rd-why">${renderInline(x.reason, m)}</span>` : ""
+          }${x.capped ? `<span class="rd-capped">capped: ${renderInline(x.capped, m)}</span>` : ""}`;
+      return `<li><span class="rd-who">${who}</span>${said}</li>`;
+    })
+    .join("");
+  return `<section class="card rd-card" style="--pc:${g.color}"><h2>Merge readiness
+    <span class="sc-pill" style="--pc:${g.color}">${esc(g.label)}</span>
+    <span class="head-total">how likely this is to break after merge, from what was run</span></h2>
+    ${rd.couldBreak ? `<p class="rd-break"><b>What it could break.</b> ${renderInline(rd.couldBreak, m)}</p>` : ""}
+    <div class="rd-cols">${list("Exercised", "rd-ok", "✓", rd.exercised)}${list("Not proven", "rd-open", "○", rd.unproven)}${list(
+      "Would raise it",
+      "rd-next",
+      "→",
+      rd.raiseBy
+    )}</div>
+    ${graders ? `<ul class="rd-graders">${graders}</ul>` : ""}
+    ${rd.gap ? `<p class="rd-gap"><b>Why the graders differ.</b> ${renderInline(rd.gap, m)}</p>` : ""}
+  </section>`;
 }
 
 // System change (primitives lens): plain-language summary of how the system
@@ -922,15 +1041,19 @@ function systemChangeCard(r: Report): string {
   const rows = [...prims]
     .sort((a, b) => order.indexOf(a.classification) - order.indexOf(b.classification))
     .map((p) => {
-      const violated = (p.invariantsViolated ?? [])
+      // A list that is not an array is dropped, never spread: a bare string
+      // would become one line per character.
+      const list = (v: unknown): string[] => (Array.isArray(v) ? v : []);
+      const violated = list(p.invariantsViolated)
         .map((i) => `<li class="sc-inv sc-inv-warn">⚠ ${esc(i)}</li>`)
         .join("");
       // An unenforced invariant is one the map marks `prose only`: the lens read
       // the diff against it and nothing else would have failed, so it must not
       // look as settled as one a test holds.
-      const broken = new Set(p.invariantsViolated ?? []);
-      const unenforced = new Set((p.invariantsUnenforced ?? []).filter((i) => !broken.has(i)));
-      const touched = [...new Set([...(p.invariantsTouched ?? []), ...unenforced])]
+      const broken = new Set(list(p.invariantsViolated));
+      const unenforced = new Set(list(p.invariantsUnenforced).filter((i) => !broken.has(i)));
+      const touched = [...new Set([...list(p.invariantsTouched), ...unenforced])]
+        .filter((i) => !broken.has(i))
         .map((i) =>
           unenforced.has(i)
             ? `<li class="sc-inv sc-inv-open">○ Upheld by reading only, nothing enforces it: ${esc(i)}</li>`
@@ -1514,7 +1637,8 @@ function interrogateCard(r: Report): string {
     "No interrogate-only findings — everything the adversaries proved, a lens had already found."
   );
   const families = new Set(seats.map((a) => (a.runner ?? "").split(/[\s:/]/)[0]).filter(Boolean));
-  return `<section class="card"><h2>Interrogation <span class="section-tag">eval</span>
+  const why = ig.why === "predicate" ? "ran by default" : ig.why === "arg" ? "asked for" : "eval";
+  return `<section class="card"><h2>Interrogation <span class="section-tag">${why}</span>
     <span class="head-total">${seats.length} seat${seats.length === 1 ? "" : "s"} · ${families.size} runner famil${families.size === 1 ? "y" : "ies"}</span></h2>
     <div class="holi-stats irg-stats">${evalStat(ig.interrogateOnly ?? only.length, "interrogate only")}${evalStat(ig.both ?? 0, "both")}</div>
     ${table}${list}</section>`;
@@ -1646,7 +1770,7 @@ function page(r: Report): string {
     background:color-mix(in srgb,var(--vc) 10%,var(--panel));white-space:nowrap}
   .verdict-label{font-weight:600;font-size:15px;letter-spacing:-.01em;
     color:color-mix(in srgb,var(--vc) 88%,var(--head))}
-  .verdict-conf{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em}
+  .verdict-readiness{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em}
 
   /* compact stats bar */
   .stats-bar{display:flex;justify-content:space-between;align-items:center;gap:10px 18px;flex-wrap:wrap;
@@ -1791,6 +1915,20 @@ function page(r: Report): string {
   .br-premerge .br-tag{display:inline;margin-right:8px}
 
   /* classes card — wrapping path on its own line so long paths never clip */
+  .rd-break{margin:0;font-size:14.5px;line-height:1.6;max-width:var(--measure)}
+  .rd-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:4px 22px;padding:12px 0 12px}
+  .rd-col h3{margin:6px 0 4px;font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
+  .rd-list{list-style:none;margin:0;padding:0;display:grid;gap:5px;font-size:13px;line-height:1.5}
+  .rd-list li{display:grid;grid-template-columns:16px 1fr;gap:4px}
+  .rd-ok .rd-mark{color:var(--ok)}
+  .rd-open .rd-mark{color:var(--warn)}
+  .rd-next .rd-mark{color:var(--info)}
+  .rd-graders{list-style:none;margin:0;padding:12px 0 0;border-top:1px solid var(--border);display:grid;gap:6px;font-size:12.5px}
+  .rd-graders li{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 10px}
+  .rd-who{font-family:var(--mono);font-size:11.5px;color:var(--muted)}
+  .rd-why{color:var(--text)}
+  .rd-capped,.rd-failed{color:var(--muted);font-style:italic}
+  .rd-gap{margin:0;padding:10px 0 0;font-size:13px;line-height:1.55;max-width:var(--measure)}
   .cls-list{list-style:none;margin:0;padding:0;display:grid;gap:0;
     border:1px solid var(--border);border-radius:var(--r-inset);background:var(--panel2);overflow:hidden}
   .cls-list li{padding:12px 16px;border-top:1px solid var(--border);font-size:13.5px}
@@ -2191,7 +2329,7 @@ function page(r: Report): string {
   )}</span></span>
       </div>
     </div>
-    ${verdictBadge(r.verdict)}
+    ${verdictBadge(r)}
   </div>
 
   ${statsBar(r, counts)}
@@ -2199,7 +2337,7 @@ function page(r: Report): string {
     r.verdict.summary,
     m
   )}</div></section>
-  ${systemChangeCard(r)}${blastRadiusCard(r)}${classesCard(r)}
+  ${readinessCard(r)}${systemChangeCard(r)}${blastRadiusCard(r)}${classesCard(r)}
 
   ${findingsSection(m, r.findings)}
   ${preflightSection(m, r.findings)}
@@ -2227,7 +2365,7 @@ export { sanitizeHtml, sanitizeAttrs, renderInline, renderRich, page };
 if (import.meta.main) {
   const [, , inPath, outPath = "review-report/report.html"] = process.argv;
   if (!inPath) {
-    console.error("usage: bun run render.ts <findings.json> [report.html]");
+    console.error("usage: bun run render.ts <findings.json> [report.html | --check]");
     process.exit(1);
   }
   const raw = await Bun.file(inPath).text();
@@ -2248,9 +2386,14 @@ if (import.meta.main) {
     console.error("  See the top-level schema in this file's header (and SKILL.md Phase 4).");
     process.exit(1);
   }
+  // Findings-only runs write no page, and their callers still read the file.
+  if (outPath === "--check") {
+    console.log(`✓ ${inPath} is well-formed`);
+    process.exit(0);
+  }
   // defensive defaults
   report.meta ??= {};
-  report.verdict ??= { decision: "comment", confidence: "low", summary: "" };
+  report.verdict ??= { decision: "comment", summary: "" };
   report.triage ??= { groups: [], skipped: [] };
   report.triage.groups ??= [];
   report.triage.skipped ??= [];

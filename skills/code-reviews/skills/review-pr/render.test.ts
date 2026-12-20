@@ -6,11 +6,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sanitizeHtml, renderInline, renderRich, page, validateReport, normalizeReport } from "./render.ts";
 
-// ---- structural validation (the round-13 "undefined · undefined confidence" fix) ----
+// ---- structural validation (the round-13 "undefined" verdict header fix) ----
 test("validateReport rejects malformed-but-present shapes", () => {
   // the exact field-reported mistake: flat verdict + wrong meta type pass silently
   expect(validateReport({ verdict: "request-changes" }).join(" ")).toContain("verdict must be an object");
-  expect(validateReport({ verdict: { confidence: "high" } }).join(" ")).toContain("verdict.decision is missing");
+  expect(validateReport({ verdict: { summary: "s" } }).join(" ")).toContain("verdict.decision is missing");
   expect(validateReport({ findings: { a: 1 } }).join(" ")).toContain("findings must be an array");
   expect(validateReport({ triage: { groups: "src" } }).join(" ")).toContain("triage");
   expect(validateReport("not a report").join(" ")).toContain("report root");
@@ -21,7 +21,7 @@ test("validateReport accepts valid reports and genuinely absent sections", () =>
   expect(
     validateReport({
       meta: { title: "t" },
-      verdict: { decision: "comment", confidence: "high", summary: "ok" },
+      verdict: { decision: "comment", summary: "ok" },
       triage: { groups: [], skipped: [] },
       findings: [],
     })
@@ -136,7 +136,7 @@ test("safe HTML + SVG diagrams survive", () => {
 test("conventions scorecard + section render with cited rule", () => {
   const html = page({
     meta: { mode: "local", title: "t", base: "main", head: "feat", filesChanged: 1, additions: 1, deletions: 0 },
-    verdict: { decision: "comment", confidence: "high", summary: "ok" },
+    verdict: { decision: "comment", summary: "ok" },
     triage: { groups: [], skipped: [] },
     scorecard: [
       { area: "React", status: "warn", note: "One oversized file.", findingIds: ["conventions-1"] },
@@ -168,7 +168,7 @@ test("conventions scorecard + section render with cited rule", () => {
 test("scorecard card is omitted when no scorecard is provided", () => {
   const html = page({
     meta: { mode: "local", title: "t", base: "main", head: "feat", filesChanged: 0, additions: 0, deletions: 0 },
-    verdict: { decision: "approve", confidence: "high", summary: "clean" },
+    verdict: { decision: "approve", summary: "clean" },
     triage: { groups: [], skipped: [] },
     findings: [],
   } as any);
@@ -192,7 +192,7 @@ test("hostile HTML in a scorecard note / finding.rule is sanitized", () => {
   // And end-to-end: the same payloads must not surface as live markup in the page.
   const html = page({
     meta: { mode: "local", title: "t", base: "main", head: "feat", filesChanged: 1, additions: 1, deletions: 0 },
-    verdict: { decision: "comment", confidence: "high", summary: "ok" },
+    verdict: { decision: "comment", summary: "ok" },
     triage: { groups: [], skipped: [] },
     scorecard: [{ area: "React", status: "warn", note: `<img src=x onerror=alert(2)>note ok` }],
     findings: [],
@@ -208,7 +208,7 @@ test("hostile HTML in a scorecard note / finding.rule is sanitized", () => {
 const baseReport = (over: Record<string, unknown> = {}) =>
   ({
     meta: { mode: "local", title: "t", base: "main", head: "feat", filesChanged: 1, additions: 1, deletions: 0 },
-    verdict: { decision: "comment", confidence: "high", summary: "ok" },
+    verdict: { decision: "comment", summary: "ok" },
     triage: { groups: [], skipped: [] },
     findings: [],
     ...over,
@@ -397,7 +397,7 @@ test("default path: none of the new sections/chips render when the fields are ab
 test("scorecardCard falls back to SCORE.na for a malformed status", () => {
   const html = page({
     meta: { mode: "local", title: "t", base: "main", head: "feat", filesChanged: 0, additions: 0, deletions: 0 },
-    verdict: { decision: "comment", confidence: "high", summary: "ok" },
+    verdict: { decision: "comment", summary: "ok" },
     triage: { groups: [], skipped: [] },
     scorecard: [{ area: "Mystery", status: "bogus", note: "unknown status" } as any],
     findings: [],
@@ -411,7 +411,7 @@ test("scorecardCard falls back to SCORE.na for a malformed status", () => {
 // ---- system change (primitives lens) ----
 const scReport = {
   meta: { title: "t" },
-  verdict: { decision: "comment", confidence: "high", summary: "ok" },
+  verdict: { decision: "comment", summary: "ok" },
   triage: { groups: [], skipped: [] },
   findings: [],
   systemChange: {
@@ -452,7 +452,7 @@ test("systemChange card renders summary, duplication check, mapped vs unmapped a
   // and `overall` must never downgrade to "Composes" when `added` is non-empty.
   const mapped = {
     meta: { title: "t" },
-    verdict: { decision: "comment", confidence: "high", summary: "ok" },
+    verdict: { decision: "comment", summary: "ok" },
     triage: { groups: [], skipped: [] },
     findings: [],
     systemChange: {
@@ -510,8 +510,52 @@ test("systemChange card tells an unenforced invariant from an enforced one", () 
   const brokenHtml = page(report as any);
   expect(brokenHtml).toContain("⚠ Held by convention.");
   expect(brokenHtml).not.toContain("nothing enforces it: Held by convention.");
+  expect(brokenHtml).not.toContain("✓ Checked invariant: Held by convention.");
+  // A string where a list belongs is dropped, not printed a character a line.
+  prim.invariantsTouched = "Not a list.";
+  expect(page(report as any)).not.toContain("✓ Checked invariant: N<");
   // A report without the field renders as before.
   expect(page(scReport as any)).not.toContain("sc-inv sc-inv-open");
+});
+
+// Merge readiness: the grade leads the header, the card shows what stands
+// behind it, and a report from before the grade existed renders without one.
+test("readiness card shows the grade, its evidence, each grader, and escapes what it prints", () => {
+  const report = {
+    meta: { title: "t" },
+    verdict: { decision: "approve", summary: "clean" },
+    triage: { groups: [], skipped: [] },
+    findings: [],
+    readiness: {
+      grade: "medium",
+      couldBreak: "Retries read a queue every checkout uses <img src=x onerror=alert(1)>.",
+      exercised: ["`bun test src/pay` ended green"],
+      unproven: ["No test fails when a retry fires twice"],
+      raiseBy: ["Add the double-retry test"],
+      graders: [
+        { runner: "host", grade: "medium", reason: "Nothing open.", capped: "a behavioural change nothing ran" },
+        { runner: "agy", model: "gemini-4-neon-high", grade: "medium", reason: "The retry path never ran." },
+        { runner: "codex", failed: "timed out after 15 minutes" },
+      ],
+      gap: "Only the second grader counted the retry path as unexercised.",
+    },
+  };
+  const html = page(report as any);
+  expect(html).toContain("Merge readiness: Medium"); // header, beside an Approve verdict
+  expect(html).toContain("<h2>Merge readiness");
+  expect(html).toContain("What it could break.");
+  expect(html).not.toContain("<img src=x");
+  for (const text of ["ended green", "No test fails when a retry fires twice", "Add the double-retry test", "The retry path never ran.", "gemini-4-neon-high", "capped:", "no grade — timed out after 15 minutes", "Why the graders differ."])
+    expect(html, text).toContain(text);
+
+  const { readiness: _dropped, ...older } = report;
+  const olderHtml = page(older as any);
+  expect(olderHtml).not.toContain("Merge readiness");
+  expect(olderHtml).not.toContain("confidence");
+
+  expect(validateReport({ ...report, readiness: { grade: "very high" } }).join(" ")).toContain('readiness.grade "very high"');
+  expect(validateReport({ ...report, readiness: { grade: "toString" } }).join(" ")).toContain("readiness.grade");
+  expect(validateReport(report)).toEqual([]);
 });
 
 test("systemChange card escapes hostile primitive content", () => {
@@ -526,7 +570,7 @@ test("systemChange card escapes hostile primitive content", () => {
 test("no systemChange section means no card", () => {
   const html = page({
     meta: { title: "t" },
-    verdict: { decision: "approve", confidence: "high", summary: "ok" },
+    verdict: { decision: "approve", summary: "ok" },
     triage: { groups: [], skipped: [] },
     findings: [],
   } as any);
@@ -536,7 +580,7 @@ test("no systemChange section means no card", () => {
 // ---- blast-radius card (the safety fact, its evidence rung, cleared risks) ----
 const brReport = {
   meta: { title: "t", repo: "acme/checkout", headSha: "9f3c1ab" },
-  verdict: { decision: "comment", confidence: "high", summary: "ok" },
+  verdict: { decision: "comment", summary: "ok" },
   triage: { groups: [], skipped: [] },
   blastRadius: {
     summary: "Capture retries network errors up to three times.",
@@ -745,7 +789,7 @@ const igReport = {
       both: 0,
     },
   },
-  verdict: { decision: "request-changes", confidence: "high", summary: "ok" },
+  verdict: { decision: "request-changes", summary: "ok" },
   triage: { groups: [], skipped: [] },
   findings: [igFinding],
 };
@@ -754,6 +798,9 @@ test("interrogation card renders the per-seat ledger, runner families, and inter
   const html = page(igReport as any);
   expect(html).toContain("Interrogation");
   expect(html).toContain("2 seats · 2 runner families");
+  expect(html).toContain('Interrogation <span class="section-tag">eval</span>'); // no `why`: an older file
+  const byDefault = { ...igReport, meta: { ...igReport.meta, interrogate: { ...igReport.meta.interrogate, why: "predicate" } } };
+  expect(page(byDefault as any)).toContain('Interrogation <span class="section-tag">ran by default</span>');
   expect(html).toContain("codex exec");
   expect(html).toContain("State and time");
   expect(html).toContain("rerun passed");
@@ -871,4 +918,73 @@ test("holistic beside panel: a finding the host generalist also found is holisti
   const holistic = html.slice(hStart, html.indexOf("</section>", hStart));
   expect(holistic).toContain("Generalist and panel, no lens"); // a decomposition gap, shown where that is measured
   expect(holistic).not.toContain("Family only");
+});
+
+test("a malformed readiness block is refused by name, and a sparse or older report still renders", () => {
+  const base = { meta: { title: "t" }, verdict: { decision: "comment", summary: "ok" }, triage: { groups: [], skipped: [] }, findings: [] };
+  const errs = (readiness: unknown) => validateReport({ ...base, readiness }).join(" | ");
+  // A model wrote a sentence where a list belongs, or a seat returned nothing:
+  // the renderer says which field, it does not throw from inside the card.
+  expect(errs({ grade: "low", raiseBy: "Run the tests" })).toContain("readiness.raiseBy must be an array of non-empty strings");
+  expect(errs({ grade: "low", exercised: [1] })).toContain("readiness.exercised must be an array of non-empty strings");
+  expect(errs({ grade: "low", graders: { runner: "host" } })).toContain("readiness.graders must be an array");
+  expect(errs({ grade: "low", graders: [null] })).toContain("each entry is an object with a runner");
+  expect(errs({ grade: "low", graders: [{ runner: "host", grade: "bogus" }] })).toContain(`host's grade "bogus"`);
+  expect(errs({ grade: "low", graders: [{ runner: "host" }] })).toContain("neither a grade nor a failed reason");
+  expect(errs("low")).toContain("readiness must be an object");
+  expect(errs(["low"])).toContain("readiness must be an object");
+  expect(errs({})).toContain('readiness.grade "undefined"');
+  expect(errs({ grade: "low", raiseBy: ["Fix it"], graders: [{ runner: "codex", failed: "timed out" }] })).toBe("");
+  // Two rules of the grade, checked: the lowest grader's grade stands, and a grade below high says what raises it.
+  expect(errs({ grade: "medium", raiseBy: ["x"], graders: [{ runner: "host", grade: "medium" }, { runner: "agy", grade: "low" }] })).toContain(
+    `is not the lowest grader's ("low")`
+  );
+  expect(errs({ grade: "low", raiseBy: ["x"], graders: [{ runner: "host", grade: "medium" }, { runner: "agy", grade: "low", failed: "timed out" }] })).toContain(
+    `is not the lowest grader's ("medium")` // a failed seat's stray grade does not count
+  );
+  expect(errs({ grade: "medium", graders: [{ runner: "host", grade: "medium", capped: "a changed file no gate covers" }] })).toContain(
+    "readiness.raiseBy is empty"
+  );
+  expect(errs({ grade: "high", graders: [{ runner: "host", grade: "high" }] })).toBe("");
+  // Every string the card or the published line calls a method on is typed here, and a blank is not a value.
+  const host = { runner: "host", grade: "medium" };
+  expect(errs({ grade: "medium", raiseBy: ["x"], graders: [{ ...host, capped: ["a cap"] }] })).toContain("host's capped must be a non-empty string");
+  expect(errs({ grade: "medium", raiseBy: ["x"], graders: [{ ...host, reason: 3 }] })).toContain("host's reason must be a non-empty string");
+  expect(errs({ grade: "medium", raiseBy: ["x"], couldBreak: {}, graders: [host] })).toContain("readiness.couldBreak must be a non-empty string");
+  expect(errs({ grade: "medium", raiseBy: ["x"], gap: "", graders: [host] })).toContain("readiness.gap must be a non-empty string");
+  expect(errs({ grade: "medium", raiseBy: ["  "], graders: [host] })).toContain("readiness.raiseBy must be an array of non-empty strings");
+  expect(errs({ grade: "medium", raiseBy: ["x"], unproven: [1], graders: [host] })).toContain("readiness.unproven must be an array of non-empty strings");
+  // A blank failed reason does not make a seat failed: its lower grade still stands.
+  expect(errs({ grade: "high", graders: [{ runner: "host", grade: "high" }, { runner: "agy", grade: "low", failed: "" }] })).toContain(
+    "agy's failed must be a non-empty string"
+  );
+  // A failed seat may carry a blank or null grade: it gave none.
+  expect(errs({ grade: "medium", raiseBy: ["x"], graders: [host, { runner: "agy", grade: null, failed: "timed out" }] })).toBe("");
+  expect(errs({ grade: "medium", raiseBy: ["x"], graders: [host, { runner: "agy", grade: "", failed: "timed out" }] })).toBe("");
+
+  const sparse = page({ ...base, readiness: { grade: "low" } } as any);
+  expect(sparse).toContain("<h2>Merge readiness");
+  expect(sparse).not.toContain("undefined");
+  expect(sparse).not.toContain("Why the graders differ.");
+  // The card never prints a grade the validator would refuse.
+  expect(page({ ...base, readiness: { grade: "bogus" } } as any)).not.toContain("<h2>Merge readiness");
+
+  // A findings file from before the grade: a confidence label, no readiness.
+  const older = { ...base, verdict: { decision: "comment", confidence: "high", summary: "ok" } };
+  expect(validateReport(older)).toEqual([]);
+  const olderHtml = page(older as any);
+  expect(olderHtml).toContain("Comment");
+  expect(olderHtml).not.toContain("Merge readiness");
+  expect(olderHtml).not.toContain("confidence");
+});
+
+test("the sample findings file is valid and renders every card it has data for", () => {
+  // The sample is what people copy and what the README screenshots come from;
+  // a schema change that leaves it behind should fail here, not in someone's run.
+  const sample = JSON.parse(readFileSync(join(import.meta.dir, "sample-findings.json"), "utf8"));
+  expect(validateReport(sample)).toEqual([]);
+  const html = page(normalizeReport(sample));
+  for (const card of ["<h2>Merge readiness", "Interrogation <span", "<h2>System change", "Merge readiness: Low"])
+    expect(html, card).toContain(card);
+  expect(html).not.toContain("undefined confidence");
 });

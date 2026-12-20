@@ -83,6 +83,14 @@ test("an invariant nothing enforces is marked, a broken one is never also marked
   expect(block).toContain("**PRD**: Listed only as unenforced. _(nothing enforces it)_");
   expect(block.match(/Broken here\./g)?.length).toBe(1);
   expect(block).not.toContain("Broken here. _(nothing enforces it)_");
+
+  // Found by an adversary seat running the change: a violated invariant the
+  // lens also listed as touched printed twice, and a string where a list
+  // belongs printed one line per character.
+  prd.invariantsTouched = ["Broken here.", "Enforced by a test."];
+  expect(buildBlock(r as any).match(/Broken here\./g)?.length).toBe(1);
+  prd.invariantsTouched = "Not a list.";
+  expect(buildBlock(r as any)).not.toContain("**PRD**: N\n");
 });
 
 test("buildBlock with nothing touched emits a one-line recap, no diagram, no table", () => {

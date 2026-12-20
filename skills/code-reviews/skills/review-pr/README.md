@@ -58,8 +58,12 @@ Phase 2   first-five, conventions,   [parallel subagents] → Finding[] each
           ├─ `panel=<runner>` arg: + one generalist seat per named external runner
           │  (another model family), in a scratch worktree; one round, panel-only
           │  counts reported; owned / Trust checkouts only
-          └─ `interrogate[=N]` arg: + N adversaries, each in a scratch worktree,
-             briefed to break the change by running it; owned / Trust checkouts only
+          ├─ interrogate: + N adversaries, each in a scratch worktree, briefed
+          │  to break the change by running it; on for behavioural changes at the
+          │  medium tier and up, owned / Trust checkouts only (`interrogate[=N]`
+          │  forces it, `interrogate=0` turns it off)
+          └─ `second=<runner>` arg: one other model family grades readiness,
+             reads the change once, and takes one adversary seat
 Phase 3   verify — contradiction scan first, then per-claim triage:
           mechanical (orchestrator greps) · experiment (owned checkouts only,
           orchestrator runs the probe — the blast-radius safety fact's too;
@@ -71,6 +75,9 @@ Phase 3   verify — contradiction scan first, then per-claim triage:
 Phase 3.5 arbiter                    [1 subagent; inline when small & nothing > medium]
           → regrade severities relatively, group repeated defect classes
           (locations[] with per-site notes), fold past the report budget
+Phase 3.6 readiness grade            [inline on small changes; 1 subagent from medium;
+          + 1 seat on the `second` runner] — high / medium / low from what was
+          run, not from the findings count; two graders → the lower grade stands
 Phase 4   dedupe by defect (not anchor) → classes marked → verdict → anchors normalized (always)
           → findings.json → render.ts
           → report.html   (findings-only: skip render, blockers-language summary)
@@ -90,22 +97,52 @@ identical rules, and reports `lenses-only / both / holistic-only` overlap counts
 a "Holistic comparison" card — holistic-only findings indicate gaps in the lens
 decomposition.
 
-The **`interrogate[=N]` arg** is the pipeline's one *offensive* pass: N adversaries
+**Interrogation** is the pipeline's one *offensive* pass: N adversaries
 (default 2), each in its own scratch worktree, are briefed to **break the change
 by running it** — three focuses (inputs and boundaries; state and time;
 environment and integration) assigned round-robin — and a finding survives only
 when the orchestrator's **rerun in a fresh worktree** reproduces it (`repro`,
-`patch`, `observed`, `expected` travel with the finding). Adversaries execute
-code, so the arg is honored only on an owned checkout or under the repo's
-`## Trust` opt-in. Runners are detected, never assumed: seats run on the host's
-subagent mechanism, and when an external agent CLI with a writing mode is
-available (today `codex`) one seat runs there so the adversaries span model
-families — on a repo that is not yours, only when its `REVIEW.md` names that
-runner on the `runners:` line of `## Trust`; with one family, diversity comes
-from the briefs and the report says so. An **Interrogation**
-card shows the per-seat ledger (found / kept / dropped) and the
-interrogate-only findings — the yield that decides whether the arg ever earns a
-tier. Off by default, like `holistic`.
+`patch`, `observed`, `expected` travel with the finding). It runs without being
+asked when three things hold: triage marked the change **behavioural**, the
+review is at the **medium tier or larger**, and the checkout is yours or under
+the repo's `## Trust` opt-in. `interrogate[=N]` forces it on a smaller change
+and sets the seat count; `interrogate=0` turns it off. Adversaries execute
+code, so without an owned checkout or the opt-in it never runs. Seats run on
+the host's subagent mechanism; the runner you name with `second` takes one of
+them, so the adversaries span model families. With one family, diversity comes
+from the briefs and the report says so. An **Interrogation** card shows the
+per-seat ledger (found / kept / dropped) and the interrogate-only findings —
+the yield that says whether the default is set at the right tier.
+
+**Merge readiness** is the report's answer to "how likely is this to break
+after I merge it?": `high`, `medium` or `low`. It replaces the confidence label
+the verdict used to carry. The verdict says what the review found; the grade
+says what stands behind the change, and it is built from what was *run*: the
+gates that cover the changed files, tests seen failing without the change, the
+safety-fact probe, a verify skill's feature runs, what the adversaries tried.
+A change nobody exercised is not ready because nobody complained about it. The
+grade has hard caps, one table in `lenses/grade.md` — a surviving `critical`
+or `high` finding, a violated invariant, a contradicted safety fact or a check
+the change turned red makes it `low`; a `medium` finding, an unproven safety
+fact, a touched invariant nothing enforces, a changed file no check covers, or
+a behavioural change nothing ran keeps it at `medium` — and it always says
+what would raise it. On someone else's PR, where nothing may be run, the
+grade says so: it is `medium` at best, and the reason is on the card and in
+the published review.
+
+The **`second=<runner>[:<model>]` arg** brings in one other model family where
+a second opinion changes the outcome. That runner grades readiness
+independently from the same evidence (the report shows both grades; when they
+differ **the lower one stands**, with one sentence on what the lower grader
+counted — no second round, no averaging), reads the change once as the panel's
+generalist from the medium tier up, and takes one adversary seat when
+interrogation runs. A change that is not behavioural is graded by the host
+alone. Its seats
+run only where an experiment may: your own checkout, or a PR the repo's
+`## Trust` covers. Set a repo
+default with a `second:` line under `## Review roles` in `REVIEW.md`
+(`second: agy:<model id>`); `second=none` skips it for one run. Its provider
+receives what its seats read, so the `panel` rules below apply to it.
 
 The **`panel=<runner>[:<model>][,…]` arg** asks a different question: what does
 **another model family** see in the same change? Each runner you name (an agent
@@ -226,7 +263,7 @@ tracked debt), labeled `review-debt`, ready for a scheduled fixer like the
 fixed pre-PR by `/review-fix`; debt flows through the tracker.
 
 **Model selection is role-based, not hardcoded:** every subagent fills a role
-(triage, lens, seams, blast-radius, adversary, verify, arbiter, holistic) mapped to a capability tier
+(triage, lens, seams, blast-radius, adversary, verify, arbiter, grader, holistic) mapped to a capability tier
 (`fast` / `balanced` / `strongest`) that resolves against whatever models the host
 tool offers — so nothing goes stale when models churn. Defaults live in `SKILL.md`
 ("Review roles & model tiers"); a repo can override them in a `## Review roles`
@@ -285,7 +322,12 @@ section of `REVIEW.md` (see `REVIEW.example.md`).
   findings found / kept / dropped with the drop reason, or why the seat did not
   run) and the panel-only findings: what another model family saw that no host
   seat did.
-- On `interrogate` runs, an **Interrogation** card lists every adversary seat
+- A **Merge readiness** card under the summary: the grade, what the change
+  could break, what was exercised, what was not proven, and the steps that
+  would raise the grade; with a `second` runner, each grader's grade and
+  reason and why they differ. `publish.ts` puts the grade and the raising
+  steps in the GitHub review body.
+- When interrogation ran, an **Interrogation** card lists every adversary seat
   (runner, focus, findings found / kept / dropped with the drop reason) and the
   interrogate-only findings, and each surviving finding's card carries the run
   that proves it: the repro command, the output observed, the output the intent

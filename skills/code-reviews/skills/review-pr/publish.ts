@@ -76,7 +76,7 @@
  */
 
 import { basename, dirname, join } from "node:path";
-import { isClass, normalizeReport, offHead, validateReport } from "./render.ts";
+import { isClass, normalizeReport, offHead, readinessOf, validateReport } from "./render.ts";
 
 // ---------- types (subset of render.ts's schema) ----------
 type Sev = "critical" | "high" | "medium" | "low" | "nitpick";
@@ -107,7 +107,14 @@ interface Report {
     model?: string;
     harness?: string;
   };
-  verdict: { decision: string; confidence: string; summary: string };
+  verdict: { decision: string; summary: string };
+  readiness?: {
+    grade: string;
+    couldBreak?: string;
+    raiseBy?: string[];
+    graders?: Array<{ runner: string; model?: string; grade?: string; reason?: string; capped?: string; failed?: string }>;
+    gap?: string;
+  };
   blastRadius?: {
     impact?: "contained" | "side-effects" | "breaking";
     summary?: string;
@@ -413,6 +420,33 @@ export function classesLine(report: Report, meta: Report["meta"] = {}): string {
   return `**${classes.length} class${classes.length === 1 ? "" : "es"} — fix the class, not the instance** (the same mistake at several sites, a rule resting on prose, or a defect a past review found):\n${items.join("\n")}`;
 }
 
+// The readiness grade as the review body carries it: the grade, why it
+// stands, what could break, and the steps that would raise it. With two graders that differ, who
+// said what and why.
+export function readinessLine(report: Report, meta: Report["meta"] = {}): string {
+  const rd = report.readiness;
+  if (!rd || !readinessOf(rd.grade)) return "";
+  // A seat that failed gave no grade, whatever its entry carries.
+  const graded = (rd.graders ?? []).filter((g) => g.grade && !g.failed);
+  // Why this grade: the cap that set it, else the reason of the grader whose
+  // grade stands (the host's on a tie, listed first).
+  const standing = graded.find((g) => g.grade === rd.grade);
+  const why = standing?.capped ? `Capped: ${standing.capped.replace(/\.$/, "")}.` : standing?.reason;
+  const lines = [
+    [`**Merge readiness: ${cap(rd.grade)}.**`, why && toGfm(why, meta), rd.couldBreak && toGfm(rd.couldBreak, meta)]
+      .filter(Boolean)
+      .join(" "),
+  ];
+  if (graded.length > 1 && new Set(graded.map((g) => g.grade)).size > 1)
+    lines.push(
+      `Graders differ — ${graded.map((g) => `${g.model || g.runner}: ${g.grade}`).join(", ")}; the lower grade stands.${
+        rd.gap ? ` ${toGfm(rd.gap, meta)}` : ""
+      }`
+    );
+  if (rd.raiseBy?.length) lines.push(`To raise it: ${rd.raiseBy.map((s) => toGfm(s, meta)).join("; ")}`);
+  return lines.join("\n\n");
+}
+
 // One line for the blast-radius lens: collateral impact on existing system
 // behavior (new shape) or the legacy safety-fact line when only safetyFact is
 // present. Markdown that a reviewer reads before any finding.
@@ -502,9 +536,7 @@ export function buildReview(
 
   // ---- review body ----
   const verdictLabel = VERDICT_LABEL[report.verdict.decision] ?? cap(report.verdict.decision);
-  const body: string[] = [
-    `### review-pr — **${verdictLabel}** · ${report.verdict.confidence} confidence`,
-  ];
+  const body: string[] = [`### review-pr — **${verdictLabel}**`];
   if (opts.downgraded)
     body.push(
       `> Posted as a comment (GitHub doesn't allow ${verdictLabel.toLowerCase()} on your own PR) — the review's verdict is **${verdictLabel}**.`
@@ -515,6 +547,8 @@ export function buildReview(
     );
   if (report.verdict.summary) body.push(toGfm(report.verdict.summary, meta));
   body.push(severityTally(findings));
+  const readiness = readinessLine(report, meta);
+  if (readiness) body.push(readiness);
   const blast = blastRadiusLine(report, meta);
   if (blast) body.push(blast);
   const classes = classesLine(report, meta);
@@ -678,7 +712,7 @@ if (import.meta.main) {
     process.exit(1);
   }
   report.meta ??= {};
-  report.verdict ??= { decision: "comment", confidence: "low", summary: "" };
+  report.verdict ??= { decision: "comment", summary: "" };
   report.findings ??= [];
 
   const repo = String(opts["repo"] ?? report.meta.repo ?? "");

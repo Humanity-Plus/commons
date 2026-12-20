@@ -95,7 +95,8 @@ you every skill twice.
   the repo's tests and checks; it never executes, builds, or installs anyone else's
   checkout unless the repo's `REVIEW.md` opts in. `/map-primitives`, on a repo
   and commit that are yours, installs dependencies from the lockfile in a
-  scratch worktree and runs tests it writes there, to try to break the
+  scratch worktree, runs the repo's tests and tests it writes there, and may
+  edit code in that copy to see a guard's test fail, to try to break the
   invariants it found; anywhere else it only reads.
 - **To GitHub, through your `gh` login:** the review and its comments
   (`publish-review`, after a dry run you confirm); review-debt issues, plus their
@@ -116,14 +117,24 @@ you every skill twice.
   Generated skills are written to run only against a local or
   disposable instance, never a shared, staging, or production deployment, and
   the verify skill never runs on anyone else's PR.
-- **Your change, when you pass `interrogate`:** adversaries execute it in
-  scratch worktrees, on your own checkouts or on collaborators' PRs when
-  `REVIEW.md` opts in under `## Trust`. When another agent runner is available
-  (today the Codex CLI on your `PATH`, or a delegation tool your harness
-  provides), one seat runs there, so that seat's brief, the diff, and what it
-  reads in its worktree go to that provider under your own login. On a repo
-  that is not yours, that seat also needs the runner named on the `runners:`
-  line of the repo's `## Trust`.
+- **Your change, when it is behavioural and the review is medium-sized or
+  larger** (or you pass `interrogate`): adversaries execute it in scratch
+  worktrees, on your own checkouts or on collaborators' PRs when `REVIEW.md`
+  opts in under `## Trust`. `interrogate=0` turns this off. The seats run on
+  your own agent; no other vendor receives one unless you name it with
+  `second`.
+- **When you pass `second=<runner>`, or your `REVIEW.md` sets `second:`:**
+  that runner (the Codex CLI, Antigravity's `agy`, a delegation tool your
+  harness provides) grades merge readiness, reads the change once, and, when
+  adversaries run, takes one adversary seat. Each seat starts in a scratch
+  worktree holding the tracked files at the reviewed commit, and its brief,
+  the diff, the review's evidence summary and whatever it reads go to that
+  provider under your own login. The adversary seat runs commands on your
+  machine as you, the way a Claude adversary seat does; a runner's sandbox
+  flag is not what confines it (a probe of `agy`'s wrote outside the seat's
+  folder), its brief is. These seats run only on your own checkouts or on
+  collaborators' PRs under `## Trust`, and on a repo that is not yours the
+  runner must also be named on that section's `runners:` line.
 - **Your change, when you pass `panel=<runner>`:** each runner you name (the
   Codex CLI, Antigravity's `agy`, a delegation tool your harness provides) gets
   one seat in a scratch worktree holding the tracked files at the reviewed
@@ -176,7 +187,7 @@ skill in Lauren Tan's ([poteto](https://github.com/poteto)) MIT-licensed
 phrasing and wired to this toolkit's trust model; the `interrogate` arg
 adapts pstack's `interrogate` and `arena` skills the same way — adversaries
 that must prove a finding with a run, kept only when a rerun reproduces it,
-with model-family diversity where a second runner exists; and
+with model-family diversity where a second runner is named; and
 `create-verify-skill` adapts pstack's `create-verification-skill` and
 `maintain-verification-skill` — a generated, repo-local skill that drives the
 real app with launch / doctor / drive / evidence / cleanup and a feature map

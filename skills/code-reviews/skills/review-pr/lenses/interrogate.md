@@ -1,4 +1,4 @@
-# Interrogate (adversary brief — the `interrogate` arg)
+# Interrogate (adversary brief)
 
 You are one **adversary** in an interrogation of a change. Your job is the
 opposite of every lens's: they read the diff to find defects, you **run the

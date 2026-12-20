@@ -14,7 +14,10 @@ Given a `review-pr` findings file (or findings passed in-session), it:
    the fix changes behavior: the exact patch is prepared and handed back as a
    product decision, never auto-applied), and *advisory* (`intent` disclosure, most
    `preflight` deploy steps), then orders the fixable set by severity and groups by
-   file. A grouped finding's `locations` list means one finding, N sites — each
+   file. The default set is every verified finding at `medium` and above, plus
+   `conventions` findings that cite one of the repo's own written rules (a file in
+   the repo, not a sibling precedent or a named smell) at any severity: a repo that
+   caps craft findings at `low` still gets breaches of its own rules fixed. A grouped finding's `locations` list means one finding, N sites — each
    site's `note` is its specific remedy.
 2. **Applies** — one minimal, scoped edit per finding, matching the repo's
    conventions; anchors are treated as approximate and confirmed before editing.

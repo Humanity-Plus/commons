@@ -39,8 +39,8 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
 
-      - name: Run review-pr tests
-        working-directory: skills/code-reviews/skills/review-pr
+      - name: Run the review toolkit's tests
+        working-directory: skills/code-reviews/skills
         run: bun test
 
   changeset:

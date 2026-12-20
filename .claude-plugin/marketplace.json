@@ -9,7 +9,7 @@
     {
       "name": "hp-review-toolkit",
       "source": "./skills/code-reviews",
-      "description": "AI code-review loop for PRs and branches: multi-lens review with HTML report, safe fixing, GitHub publishing, review-debt filing, a primitives-map generator, a verify-skill generator, and a class hardener."
+      "description": "AI code-review loop for PRs and branches: multi-lens review with HTML report, safe fixing, GitHub publishing, review-debt filing, a primitives-map generator, a verify-skill generator, a class hardener, and a rules pass that replaces rule prose with proven guards."
     },
     {
       "name": "hp-code-publish",

@@ -4,8 +4,9 @@ An AI code-review loop for PRs and branches: a multi-lens reviewer that produces
 self-contained HTML report, a fixer that safely resolves the findings, a publisher
 that posts the review to GitHub as one real review, a review-debt filer, a
 primitives-map generator, a verify-skill generator that teaches the toolkit
-how to run your app, and a class hardener that makes a repeated mistake
-impossible instead of fixing it again. Built for the failure modes of **agent-written code** —
+how to run your app, a class hardener that makes a repeated mistake
+impossible instead of fixing it again, and a rules pass that replaces rule
+prose with guards and proves nothing was lost. Built for the failure modes of **agent-written code** —
 plausible reinvention, vacuous tests, green-CI-wrong-behavior — and evolved through
 23 field-feedback rounds on production repos before going public.
 
@@ -32,6 +33,9 @@ checkout, so use them where Claude has a terminal and your repository.
 /fix-the-class          make a repeated mistake impossible at the highest level that
                         works, proven red on a past instance; resolve-review runs
                         it for the findings a review marked as a class
+/harden-rules           replace a repo's rule prose with guards: one ledger row per
+                        claim, each move proven on a planted violation, and a
+                        script that decides when the old prose may be deleted
 ```
 
 **The recommended flow for a PR is the first three, in that order**: `/review-pr`

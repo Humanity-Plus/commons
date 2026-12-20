@@ -1,6 +1,6 @@
 {
   "name": "hp-review-toolkit",
-  "description": "AI code-review loop for PRs and branches: a multi-lens reviewer that produces an HTML report, a fixer that safely resolves the findings, a publisher that posts the review to GitHub, a review-debt filer, a primitives-map generator, a verify-skill generator, and a class hardener.",
+  "description": "AI code-review loop for PRs and branches: a multi-lens reviewer that produces an HTML report, a fixer that safely resolves the findings, a publisher that posts the review to GitHub, a review-debt filer, a primitives-map generator, a verify-skill generator, a class hardener, and a rules pass that replaces rule prose with proven guards.",
   "version": "0.7.0",
   "author": {
     "name": "Humanity Plus",

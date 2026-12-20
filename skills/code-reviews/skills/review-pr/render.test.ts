@@ -491,6 +491,29 @@ test("systemChange card renders summary, duplication check, mapped vs unmapped a
   expect(scHead).toContain(">Adds<");
 });
 
+// The map marks an invariant `prose only` when no type, test or check holds
+// it. A diff that touches one was checked by a reader and nothing else, and
+// the card has to say so instead of printing the same tick a tested one gets.
+test("systemChange card tells an unenforced invariant from an enforced one", () => {
+  const report = JSON.parse(JSON.stringify(scReport));
+  const prim = report.systemChange.primitives[0];
+  prim.invariantsTouched = ["Enforced by a test.", "Held by convention."];
+  prim.invariantsUnenforced = ["Held by convention.", "Listed only as unenforced <b>."];
+  const html = page(report as any);
+  expect(html).toContain("✓ Checked invariant: Enforced by a test.");
+  expect(html).toContain("○ Upheld by reading only, nothing enforces it: Held by convention.");
+  expect(html).not.toContain("✓ Checked invariant: Held by convention.");
+  // One the lens put in the unenforced list alone still shows, escaped.
+  expect(html).toContain("nothing enforces it: Listed only as unenforced &lt;b&gt;.");
+  // A broken invariant is a warning, never also "upheld".
+  prim.invariantsViolated = ["Held by convention."];
+  const brokenHtml = page(report as any);
+  expect(brokenHtml).toContain("⚠ Held by convention.");
+  expect(brokenHtml).not.toContain("nothing enforces it: Held by convention.");
+  // A report without the field renders as before.
+  expect(page(scReport as any)).not.toContain("sc-inv sc-inv-open");
+});
+
 test("systemChange card escapes hostile primitive content", () => {
   const hostile = JSON.parse(JSON.stringify(scReport));
   hostile.systemChange.primitives[0].name = `<img src=x onerror=alert(1)>`;

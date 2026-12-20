@@ -10,9 +10,11 @@ description: >
   primitives doc, audit a repo for primitive drift, or before building review
   tooling that needs a domain-model ground truth. Two modes: bootstrap (no map
   yet → inventory, drift report, write the map + AGENTS.md rule) and refresh
-  (map exists → verify it against code, update it, report new drift).
-  Documents honestly ("Known loose ends") rather than silently fixing;
-  consolidation lands as separate follow-ups.
+  (map exists → verify it against code, update it, report new drift). Both
+  modes also mine each primitive's invariants, the implicit ones included, try
+  to break them through the real entry points, and record what enforces each
+  one — or that nothing does. Documents honestly ("Known loose ends") rather
+  than silently fixing; consolidation lands as separate follow-ups.
 ---
 
 # Map primitives
@@ -50,7 +52,8 @@ source-of-truth modules in code.
    API tool schemas, UI types) derives from that definition by import.
 2. `docs/primitives.md` (or `docs/project/primitives.md` if the repo has a
    `docs/project/`) maps every primitive: definition, source-of-truth file,
-   lifecycle, relationships, surfaces — and lists known deviations honestly.
+   lifecycle, relationships, surfaces, and each invariant with what enforces
+   it — and lists known deviations honestly.
 3. `docs/primitives.yaml` — the machine-readable companion review tooling
    consumes (see *Machine-readable map* below). Optional on first pass;
    required before wiring primitives into PR review.
@@ -136,6 +139,116 @@ Severity-rank the findings: value-set *disagreement between surfaces* (a
 writer can produce what a reader can't handle) is a latent bug, above mere
 duplication.
 
+## Step 2b — Invariants: mine them, try to break them, record what holds them
+
+An **invariant** is a statement about a primitive that must stay true whatever
+code runs: "at most one active session per user", "a derived status is never
+stored". The ones the docs state are the easy half. The ones that cost the
+most are **implicit**: true today only because every writer happens to behave,
+written nowhere, with nothing that fails when one stops. The next writer —
+often an agent that never saw the convention — breaks it without one red check.
+
+**Mine candidates** per primitive, each with the `file:line` that suggests it:
+
+- **What the code states.** Schema constraints (unique, non-null, CHECK, enum),
+  validators, guard helpers, assertions, tests that pin a property, and
+  comments or docs that say "always", "never" or "only".
+- **What the code only implies.** Read **every** writer and every reader of
+  the primitive side by side; the invariant is what they agree on without
+  saying. Shapes that recur: a field set only in one status; something every
+  reader assumes and no writer checks (non-null, sorted, unique, same tenant);
+  a derived value that must agree with its inputs; two records that must change
+  together; an order of calls every caller follows; a terminal state with no
+  path back.
+
+**Two words this step leans on.** An **entry point** is anything a caller
+outside the codebase can invoke: a public function, a route, a tool, a
+scheduled job. A function only other code can call is not one, and neither is
+a fixture or seed writer that exists for tests. A **write path** is one route
+from an entry point to a write of the primitive — count routes, not
+`insert`/`update` call sites.
+
+**Say what holds each one**, by looking, never by assuming:
+
+| Held by | It counts when |
+|---|---|
+| a **type** | the compiler rejects the violating program |
+| a **test** | a named test asserts the property (not one example of it) and fails when it breaks |
+| a **runtime check** | on **every** write path that exists today, a constraint, validator or guard refuses the violating write or normalises it away — wherever on the path it sits, and whether one guard covers them all or several cover them between them |
+| **nothing** | it holds by convention: at least one write path runs no such check (name it), even if what that path writes today happens to be valid |
+
+The question is always about the write paths that exist: a guard each writer
+calls, or a test that lists the writers by name, holds the invariant today and
+counts. It does not cover the writer added next; the review's primitives lens
+reads every new writer of a mapped primitive against its invariants for that
+reason. If you doubt a classification, it is not held — treat it as nothing.
+
+**Try to break each one that nothing holds.** Mine them all first, then spend
+the attempts where a break costs most — data integrity, money, access — and
+stop at about five per invariant. This step installs dependencies and runs
+tests you write, so it runs only where the repo is yours **and** the commit
+you are mapping is your own work or your automation's; a colleague's branch or
+a fork checked out in your repo is neither, and when in doubt you skip the
+attempts. Work in a scratch worktree at that commit, where your harness keeps
+worktrees (`git worktree add --detach <scratch> <that commit>`), and install
+there with the repo's lockfile-frozen install; a stale checkout's
+`node_modules` is not the dependency set of the commit you are testing. Write
+the smallest test that drives the **entry points** toward the violating state:
+the boundary value, the two calls in the other order, the same call twice, the
+call from the wrong role or tenant, the write path the guard is not on. Run it
+with the repo's own test command. Four outcomes:
+
+- **Reached** — the violating state exists after the calls. This is not an
+  invariant, it is a **defect**. The failing test is the counterexample: copy
+  its full text, the command and the failing lines into your notes for Step 5
+  the moment it goes red, because the worktree does not outlive this step.
+- **Reached on an assumed input** — the entry point reads from an outside
+  service the test fakes, and the state is reached only for something the
+  fake sends. Report it as a defect that is unconfirmed live, and name the
+  input: whether the real service ever sends it is the open question.
+- **Rejected** — every attempt is refused or normalised away. Look at what
+  refused it. If every write path that exists runs a check that refuses the
+  write or normalises it away, that is a runtime check you missed: reclassify
+  the invariant as held.
+  If an attempt failed for another reason — the test could not build the
+  input, an unrelated validator fired first — nothing holds it.
+- **Not drivable** — no test setup reaches the entry point, or it needs live
+  data. The invariant stays **argued**; say what blocked the attempt.
+
+A state only a fixture or seed writer can reach is not a defect. Note the
+loose fixture input in the report and move on.
+
+End the step with `git worktree remove --force <scratch>` whatever happened in
+it, and say in the report that you did.
+
+Where you may not execute — not your repo, not your commit, no test command —
+skip the attempts and say so; every invariant no check holds is then recorded
+as unenforced.
+
+**A reasoned argument is not a proof.** What holds an invariant is in the
+table above: a compiler, a test that asserts it, a check every write path
+runs. "I read every writer and none of them does this" is true until the next
+writer, so that invariant is recorded as unenforced however careful the
+reading was — and so is one that survived five honest attempts with no check
+behind it. That it is unenforced is the finding.
+
+What each outcome becomes:
+
+| Outcome | In the map | In the report (Step 5) |
+|---|---|---|
+| held by a type, test or check | listed under `invariants`; the file that defines what holds it — the type, the test, the helper or constraint, not each caller — is in the primitive's `sources`, and the prose map names it beside the invariant | counted |
+| held by nothing, attempts rejected or not drivable | listed under `invariants` **and** repeated under `unenforced` | a follow-up that adds the guard, smallest first |
+| reached, or reached on an assumed input | **not** listed as an invariant; a *Known loose ends* entry | a defect, ranked above drift, with the counterexample test and, where one was assumed, the input |
+
+Tests written in the scratch worktree are not committed with the mapping PR.
+A counterexample travels in the report and into the fix: correcting a reached
+defect is `fix-the-class`'s *one correction* entry point, with the
+counterexample as the test that must go red before the fix and green after. A
+guard for an unenforced invariant is an ordinary follow-up — a type, a test or
+a check, seen failing on a violating write before it is trusted — and the
+change that lands it takes the invariant out of `unenforced` and adds the
+guard's file to `sources`.
+
 ## Step 3 — Write / refresh the map
 
 Follow this template — all repos should converge on the same shape. Sections,
@@ -152,7 +265,9 @@ in order:
 4. **Per-cluster sections.** For each primitive with real behavior: one-line
    definition, lifecycle as a mermaid `stateDiagram-v2` (only if it has one),
    invariants ("at most one active session per user", "feature status is
-   derived, never stored — do not add a column"), identifier formats, and
+   derived, never stored — do not add a column"), each with the file that
+   enforces it or the words *nothing enforces this* (Step 2b), identifier
+   formats, and
    which agent-facing guardrails exist (e.g. "agents may set draft/in_review,
    never approve").
 5. **Other primitive areas.** One short section per non-data area from the
@@ -186,11 +301,25 @@ primitives:
                         # enforce it — not files that merely consume it
       - convex/sharedPrds.ts
       - convex/schema.ts
+      - convex/prds.test.ts
     invariants:
       - Agents may set draft/in_review but never approve.
       - Approval requires every section ready or n/a, at least one ready.
+    # Optional. The invariants above, copied word for word, that no type, test
+    # or runtime check holds. An empty list says every one is enforced.
+    unenforced:
+      - Agents may set draft/in_review but never approve.
     relates_to: [product, requirement, feature]
 ```
+
+**`unenforced` is how the map says "nothing fails when this breaks".** It is
+written by Step 2b and holds a subset of `invariants`, each copied word for
+word. A primitive **without the key** has not been through Step 2b: its
+invariants' enforcement is unknown, not absent, and refresh mode adds the key.
+`invariants` stays a list of plain strings, so every existing reader of the
+map — and any check a repo runs over its own map — keeps working. The review
+lens reads the key: a diff that touches an unenforced invariant is flagged as
+checked by reading alone, because nothing would have failed had it broken.
 
 **The `sources` contract — this map's one load-bearing definition.** The
 review lens that consumes this file classifies anything primitive-shaped
@@ -199,7 +328,8 @@ review lens that consumes this file classifies anything primitive-shaped
 values, yes, but also **derived vocabulary** (an option order or label list
 computed from the values) and **the guards that enforce the primitive** (a
 validator module, a test the docs cite as the enforcement, an import
-boundary). Files that merely *consume* the primitive stay out. A narrower list
+boundary — including every file Step 2b found holding an invariant, so a diff
+that deletes or loosens one reaches the lens). Files that merely *consume* the primitive stay out. A narrower list
 isn't a tidier map — it's a map that flags its own repo forever (field: four
 of five PRs in one run had their most important file map to zero primitives,
 each a guard or derived vocabulary the map's author didn't think of as
@@ -231,12 +361,19 @@ the map ("authoritative domain map: …") rather than maintaining two.
 ## Step 5 — Report and hand off
 
 Deliver to the user, in this order:
-1. The drift findings, severity-ranked, each with its declaration sites.
-2. What the map documents as loose ends vs. what's clean.
-3. Proposed follow-ups (one per consolidation, smallest first) — file them as
+1. **Broken invariants** (Step 2b's *reached*): each with the entry points
+   driven, the state reached, and the counterexample test in full. These are
+   defects that exist today; they lead. One reached on an assumed input says
+   which input, and that the real service was not asked.
+2. The drift findings, severity-ranked, each with its declaration sites.
+3. **The invariant ledger**: how many are held by a type, a test, a runtime
+   check, and by nothing; which were argued without an attempt and why.
+4. What the map documents as loose ends vs. what's clean.
+5. Proposed follow-ups (one per defect, one per consolidation, one per
+   unenforced invariant worth a guard; smallest first) — file them as
    issues/task chips per the repo's workflow; recommend which to do first
-   (usually: the surface-disagreement bugs).
-4. The PR with the doc + instructions rule (docs-only, safe to merge ahead of
+   (usually: the broken invariants, then the surface-disagreement bugs).
+6. The PR with the doc + instructions rule (docs-only, safe to merge ahead of
    any consolidation).
 
 ## Guardrails
@@ -247,4 +384,11 @@ Deliver to the user, in this order:
 - Schema-tightening is never part of the mapping PR: validating stored fields
   against live data can fail deploys; that path needs a migration first.
 - Refresh mode must re-verify file paths and values it inherits — a map that
-  confidently points at moved files is worse than no map.
+  confidently points at moved files is worse than no map. That includes what
+  holds each invariant: the file still exists and still asserts the property,
+  or the invariant goes under `unenforced`.
+- Never write "proven" about an invariant. Say what enforces it, or that
+  nothing does.
+- Step 2b's attempts run in a scratch worktree against local test
+  infrastructure only — never a shared or production deployment, and never
+  with data that is not a fixture.

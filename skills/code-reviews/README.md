@@ -93,7 +93,10 @@ you every skill twice.
   describes the checkout from a stale one (without it every file is archived); and the
   dependency lens's package-registry lookups and `npm audit`-style advisory queries. On your own branches it also runs
   the repo's tests and checks; it never executes, builds, or installs anyone else's
-  checkout unless the repo's `REVIEW.md` opts in.
+  checkout unless the repo's `REVIEW.md` opts in. `/map-primitives`, on a repo
+  and commit that are yours, installs dependencies from the lockfile in a
+  scratch worktree and runs tests it writes there, to try to break the
+  invariants it found; anywhere else it only reads.
 - **To GitHub, through your `gh` login:** the review and its comments
   (`publish-review`, after a dry run you confirm); review-debt issues, plus their
   label if the repo doesn't have it yet (`review-issues`); closing the review-debt

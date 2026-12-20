@@ -890,11 +890,13 @@ could easily have been padded.
 - `lenses/primitives.md` — plain-language system-change overview, explicit
   primitive duplication check (`duplicationCheck`), and classification
   (`composes`/`extends`/`adds` per touched primitive, with `mapped` flag on new
-  primitives and `invariantsViolated` vs `invariantsTouched`). **Skip if** the
+  primitives and `invariantsViolated` vs `invariantsTouched`, with
+  `invariantsUnenforced` naming the touched ones nothing enforces). **Skip if** the
   base branch has no `primitives.yaml` under `docs/` (note: *"no primitives map
   — run map-primitives"*). **Also skip when** every changed file is a test or
-  documentation (note: *"test-only or docs-only diff"*): such a change declares
-  nothing a primitive could be. Anything else runs it. A value re-declared
+  documentation and none of them is in a primitive's `sources` in the base map
+  (note: *"test-only or docs-only diff"*): such a change declares
+  nothing a primitive could be, and removes no guard the map names. Anything else runs it. A value re-declared
   inside an existing consumer file, or a verb added to a file the map does not
   list, touches no mapped source and adds no module, and is exactly what this
   lens exists to catch — so the skip stops there, and the lens's cost is met by

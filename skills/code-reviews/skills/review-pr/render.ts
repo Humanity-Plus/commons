@@ -49,7 +49,9 @@
  *     "summary"?: string,                                 // plain-English system-change overview
  *     "duplicationCheck"?: { "status": "clean"|"duplicated", "summary"?: string, "duplicates"?: string[] },
  *     "primitives": [{ "id", "name", "area"?, "classification",
- *                      "files"?, "invariantsTouched"?, "invariantsViolated"?, "relatesTo"?, "note"? }],
+ *                      "files"?, "invariantsTouched"?, "invariantsViolated"?,
+ *                      "invariantsUnenforced"?,           // touched, upheld, and `prose only` in the map
+ *                      "relatesTo"?, "note"? }],
  *     "added"?: [{ "name", "mapped"?, "files"?, "note"? }]
  *   },
  *   "blastRadius"?: {                                     // blast-radius lens
@@ -221,6 +223,7 @@ interface SystemChangePrimitive {
   files?: string[];
   invariantsTouched?: string[];
   invariantsViolated?: string[];
+  invariantsUnenforced?: string[];
   relatesTo?: string[];
   note?: string;
 }
@@ -922,8 +925,17 @@ function systemChangeCard(r: Report): string {
       const violated = (p.invariantsViolated ?? [])
         .map((i) => `<li class="sc-inv sc-inv-warn">⚠ ${esc(i)}</li>`)
         .join("");
-      const touched = (p.invariantsTouched ?? [])
-        .map((i) => `<li class="sc-inv sc-inv-ok">✓ Checked invariant: ${esc(i)}</li>`)
+      // An unenforced invariant is one the map marks `prose only`: the lens read
+      // the diff against it and nothing else would have failed, so it must not
+      // look as settled as one a test holds.
+      const broken = new Set(p.invariantsViolated ?? []);
+      const unenforced = new Set((p.invariantsUnenforced ?? []).filter((i) => !broken.has(i)));
+      const touched = [...new Set([...(p.invariantsTouched ?? []), ...unenforced])]
+        .map((i) =>
+          unenforced.has(i)
+            ? `<li class="sc-inv sc-inv-open">○ Upheld by reading only, nothing enforces it: ${esc(i)}</li>`
+            : `<li class="sc-inv sc-inv-ok">✓ Checked invariant: ${esc(i)}</li>`
+        )
         .join("");
       return `<div class="sc-row" style="--pc:${(CLASSIFICATION[p.classification] ?? CLASSIFICATION.composes).color}">
         <div class="sc-head">${pill(p.classification)}<span class="sc-name">${esc(p.name || p.id)}</span>
@@ -1715,6 +1727,7 @@ function page(r: Report): string {
   .sc-inv{font-size:12px;line-height:1.5}
   .sc-inv-warn{color:color-mix(in srgb,var(--warn) 90%,var(--head));font-weight:500}
   .sc-inv-ok{color:var(--muted)}
+  .sc-inv-open{color:color-mix(in srgb,var(--info) 85%,var(--head))}
   .sc-files-line{font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:8px;overflow-wrap:anywhere}
   .sc-files-fold{margin-top:7px;font-size:11.5px;color:var(--muted)}
   .sc-files-fold summary{cursor:pointer;list-style:none;display:inline-flex;align-items:center;gap:5px;

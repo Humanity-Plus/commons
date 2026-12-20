@@ -262,3 +262,24 @@ test("verify.md accepts every citation form the conventions lens writes", () => 
     expect(verify, source).toContain(source);
   }
 });
+
+// map-primitives lists the invariants nothing enforces, the primitives lens
+// reads that list from the base map, and the report and the PR recap show its
+// result. Four files, one vocabulary: a rename in any of them silently drops
+// the "nothing enforces this" signal from every review.
+test("an unenforced invariant means the same in the map, the lens, the report and the recap", () => {
+  const map = flat(read("map-primitives/SKILL.md"));
+  const lens = flat(read("review-pr/lenses/primitives.md"));
+  expect(read("map-primitives/SKILL.md")).toMatch(/^    unenforced:$/m);
+  expect(map).toContain("its invariants' enforcement is unknown, not absent");
+  expect(lens).toContain("the base map lists under the primitive's `unenforced` key");
+  expect(lens).toContain("its enforcement is unknown");
+  expect(lens).toContain("`invariantsUnenforced`");
+  for (const reader of ["render.ts", "recap.ts"]) {
+    expect(read(`review-pr/${reader}`), reader).toContain("invariantsUnenforced");
+  }
+  // The orchestrator's skip rule and the lens's own copy of it agree that a
+  // test the map names as a guard is not a "test-only" change.
+  expect(lens).toContain("none of them is in a primitive's `sources`");
+  expect(flat(read("review-pr/SKILL.md"))).toContain("none of them is in a primitive's `sources`");
+});

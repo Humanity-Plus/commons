@@ -295,7 +295,9 @@ section of `REVIEW.md` (see `REVIEW.example.md`).
   English how the system changes, runs an explicit **primitive duplication check**
   (`No duplicate primitives` vs `Duplicates an existing primitive`), classifies
   every touched primitive (`Uses` / `Extends` / `Adds`), separates newly mapped
-  primitives from unmapped ones, and reserves warning icons for violated invariants
+  primitives from unmapped ones, reserves warning icons for violated invariants,
+  and marks a touched invariant the map lists as `unenforced` as upheld by
+  reading only, since nothing would have failed had the change broken it
   — and `recap.ts` can generate a GitHub-native mermaid recap block for the PR
   description (own PRs, on request).
 

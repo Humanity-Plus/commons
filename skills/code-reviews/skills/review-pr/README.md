@@ -391,14 +391,16 @@ When the repo has no convention docs, the lens is skipped and says so in *Scope 
 limitations*. See `SKILL.md` and `lenses/conventions.md`.
 
 The verify step looks a cited rule up on the base branch as well, so a PR that
-deletes or rewords a rule and breaks it in the same diff still gets the finding.
+deletes or rewords a rule and breaks it in the same diff still gets the finding,
+with a line saying that the change removes or rewords the rule.
 
 ### Where to keep your rules
 
 Start with three places, one job each:
 
 1. **Tests, lints and types** for every rule a machine can check. CI enforces
-   them on every PR, and the lens leaves alone what CI enforces.
+   them on every PR, and the lens leaves alone what CI enforces while those
+   checks pass.
 2. **A `## Rules and what enforces them` table in `AGENTS.md`**, one row per
    rule: the rule, and the command or file that enforces it, or `prose only`
    with the reason where nothing does. The `prose only` rows are the rules a

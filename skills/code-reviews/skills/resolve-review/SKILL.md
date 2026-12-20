@@ -148,6 +148,19 @@ Classify each selected finding:
   decision, not a repair — even when the fix is one line. Prepare the exact patch,
   put it in the hand-back as *"decision needed: applying this changes behavior —
   here's the ready diff"*, and mark the ledger row `skipped (product decision)`.
+- **A rule this branch removes — check before you apply.** A `conventions`
+  finding whose `evidence` carries the line `review-pr` adds, *"Rule read from
+  `<base>`; this change removes or rewords it."* (the base ref's name stands
+  where `<base>` does), breaks a rule that is on base and no longer, as
+  written, in your checkout. Look for where the rule went. If the branch
+  still holds it in another form (the test, lint or type it became, a row of
+  the rule table, `REVIEW.md`), fix the finding like any other. If the
+  branch dropped or loosened the rule and nothing replaces it,
+  whether the rule still applies is the author's decision, not a repair:
+  prepare the patch, hand it back as *"decision needed: this change removes
+  the rule the finding cites — keep the rule and apply this, or keep the
+  removal"*, and mark the ledger row `skipped (product decision)`. A finding
+  handed back this way is not hardened as a class.
 - **Advisory — hand back, don't auto-edit** — `intent` (PR-description/disclosure: a
   human decides whether to split or document, not a code edit), most `preflight` (deploy
   actions like "set `STRIPE_SECRET_KEY` in prod" or "run the migration" happen outside

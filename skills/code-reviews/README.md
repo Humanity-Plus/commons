@@ -95,7 +95,8 @@ you every skill twice.
   the repo's tests and checks; it never executes, builds, or installs anyone else's
   checkout unless the repo's `REVIEW.md` opts in. `/map-primitives`, on a repo
   and commit that are yours, installs dependencies from the lockfile in a
-  scratch worktree and runs tests it writes there, to try to break the
+  scratch worktree, runs the repo's tests and tests it writes there, and may
+  edit code in that copy to see a guard's test fail, to try to break the
   invariants it found; anywhere else it only reads.
 - **To GitHub, through your `gh` login:** the review and its comments
   (`publish-review`, after a dry run you confirm); review-debt issues, plus their

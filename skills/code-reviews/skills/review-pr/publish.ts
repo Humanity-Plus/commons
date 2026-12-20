@@ -112,7 +112,7 @@ interface Report {
     grade: string;
     couldBreak?: string;
     raiseBy?: string[];
-    graders?: Array<{ runner: string; model?: string; grade?: string; reason?: string; failed?: string }>;
+    graders?: Array<{ runner: string; model?: string; grade?: string; reason?: string; capped?: string; failed?: string }>;
     gap?: string;
   };
   blastRadius?: {
@@ -420,8 +420,8 @@ export function classesLine(report: Report, meta: Report["meta"] = {}): string {
   return `**${classes.length} class${classes.length === 1 ? "" : "es"} — fix the class, not the instance** (the same mistake at several sites, a rule resting on prose, or a defect a past review found):\n${items.join("\n")}`;
 }
 
-// The readiness grade as the review body carries it: the grade, what could
-// break, and the steps that would raise it. With two graders that differ, who
+// The readiness grade as the review body carries it: the grade, why it
+// stands, what could break, and the steps that would raise it. With two graders that differ, who
 // said what and why.
 export function readinessLine(report: Report, meta: Report["meta"] = {}): string {
   const rd = report.readiness;

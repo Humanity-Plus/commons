@@ -925,8 +925,8 @@ test("a malformed readiness block is refused by name, and a sparse or older repo
   const errs = (readiness: unknown) => validateReport({ ...base, readiness }).join(" | ");
   // A model wrote a sentence where a list belongs, or a seat returned nothing:
   // the renderer says which field, it does not throw from inside the card.
-  expect(errs({ grade: "low", raiseBy: "Run the tests" })).toContain("readiness.raiseBy must be an array of strings");
-  expect(errs({ grade: "low", exercised: [1] })).toContain("readiness.exercised must be an array of strings");
+  expect(errs({ grade: "low", raiseBy: "Run the tests" })).toContain("readiness.raiseBy must be an array of non-empty strings");
+  expect(errs({ grade: "low", exercised: [1] })).toContain("readiness.exercised must be an array of non-empty strings");
   expect(errs({ grade: "low", graders: { runner: "host" } })).toContain("readiness.graders must be an array");
   expect(errs({ grade: "low", graders: [null] })).toContain("each entry is an object with a runner");
   expect(errs({ grade: "low", graders: [{ runner: "host", grade: "bogus" }] })).toContain(`host's grade "bogus"`);
@@ -946,6 +946,21 @@ test("a malformed readiness block is refused by name, and a sparse or older repo
     "readiness.raiseBy is empty"
   );
   expect(errs({ grade: "high", graders: [{ runner: "host", grade: "high" }] })).toBe("");
+  // Every string the card or the published line calls a method on is typed here, and a blank is not a value.
+  const host = { runner: "host", grade: "medium" };
+  expect(errs({ grade: "medium", raiseBy: ["x"], graders: [{ ...host, capped: ["a cap"] }] })).toContain("host's capped must be a non-empty string");
+  expect(errs({ grade: "medium", raiseBy: ["x"], graders: [{ ...host, reason: 3 }] })).toContain("host's reason must be a non-empty string");
+  expect(errs({ grade: "medium", raiseBy: ["x"], couldBreak: {}, graders: [host] })).toContain("readiness.couldBreak must be a non-empty string");
+  expect(errs({ grade: "medium", raiseBy: ["x"], gap: "", graders: [host] })).toContain("readiness.gap must be a non-empty string");
+  expect(errs({ grade: "medium", raiseBy: ["  "], graders: [host] })).toContain("readiness.raiseBy must be an array of non-empty strings");
+  expect(errs({ grade: "medium", raiseBy: ["x"], unproven: [1], graders: [host] })).toContain("readiness.unproven must be an array of non-empty strings");
+  // A blank failed reason does not make a seat failed: its lower grade still stands.
+  expect(errs({ grade: "high", graders: [{ runner: "host", grade: "high" }, { runner: "agy", grade: "low", failed: "" }] })).toContain(
+    "agy's failed must be a non-empty string"
+  );
+  // A failed seat may carry a blank or null grade: it gave none.
+  expect(errs({ grade: "medium", raiseBy: ["x"], graders: [host, { runner: "agy", grade: null, failed: "timed out" }] })).toBe("");
+  expect(errs({ grade: "medium", raiseBy: ["x"], graders: [host, { runner: "agy", grade: "", failed: "timed out" }] })).toBe("");
 
   const sparse = page({ ...base, readiness: { grade: "low" } } as any);
   expect(sparse).toContain("<h2>Merge readiness");

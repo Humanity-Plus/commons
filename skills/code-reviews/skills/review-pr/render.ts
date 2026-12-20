@@ -323,17 +323,27 @@ export function validateReport(r: any): string[] {
     else {
       const rd = r.readiness;
       if (!readinessOf(rd.grade)) errs.push(`readiness.grade "${rd.grade}" is not one of ${grades}`);
+      // The card and the published line call string methods on these, so a
+      // wrong type or a blank is refused here, by name, before either reads it.
+      const text = (v: unknown) => typeof v === "string" && v.trim() !== "";
       for (const k of ["exercised", "unproven", "raiseBy"])
-        if (rd[k] !== undefined && !(Array.isArray(rd[k]) && rd[k].every((s: unknown) => typeof s === "string")))
-          errs.push(`readiness.${k} must be an array of strings`);
+        if (rd[k] !== undefined && !(Array.isArray(rd[k]) && rd[k].every(text)))
+          errs.push(`readiness.${k} must be an array of non-empty strings`);
+      for (const k of ["couldBreak", "gap"])
+        if (rd[k] !== undefined && !text(rd[k])) errs.push(`readiness.${k} must be a non-empty string`);
       if (rd.graders !== undefined && !Array.isArray(rd.graders)) errs.push("readiness.graders must be an array");
       else
         for (const g of rd.graders ?? []) {
-          if (!isObj(g) || typeof g.runner !== "string") errs.push("readiness.graders: each entry is an object with a runner");
-          else if (g.grade !== undefined && !readinessOf(g.grade))
-            errs.push(`readiness.graders: ${g.runner}'s grade "${g.grade}" is not one of ${grades}`);
-          else if (g.grade === undefined && !g.failed)
-            errs.push(`readiness.graders: ${g.runner} has neither a grade nor a failed reason`);
+          if (!isObj(g) || !text(g.runner)) {
+            errs.push("readiness.graders: each entry is an object with a runner");
+            continue;
+          }
+          for (const k of ["model", "reason", "capped", "failed"])
+            if (g[k] !== undefined && !text(g[k])) errs.push(`readiness.graders: ${g.runner}'s ${k} must be a non-empty string`);
+          // A failed seat gave no grade, whatever its entry carries.
+          if (g.failed) continue;
+          if (g.grade === undefined) errs.push(`readiness.graders: ${g.runner} has neither a grade nor a failed reason`);
+          else if (!readinessOf(g.grade)) errs.push(`readiness.graders: ${g.runner}'s grade "${g.grade}" is not one of ${grades}`);
         }
       // Two rules of the grade a model can forget and a reader cannot see broken:
       // the lowest grader's grade stands, and a grade below high says what raises it.
@@ -2355,7 +2365,7 @@ export { sanitizeHtml, sanitizeAttrs, renderInline, renderRich, page };
 if (import.meta.main) {
   const [, , inPath, outPath = "review-report/report.html"] = process.argv;
   if (!inPath) {
-    console.error("usage: bun run render.ts <findings.json> [report.html]");
+    console.error("usage: bun run render.ts <findings.json> [report.html | --check]");
     process.exit(1);
   }
   const raw = await Bun.file(inPath).text();
@@ -2375,6 +2385,11 @@ if (import.meta.main) {
     for (const p of problems) console.error(`  - ${p}`);
     console.error("  See the top-level schema in this file's header (and SKILL.md Phase 4).");
     process.exit(1);
+  }
+  // Findings-only runs write no page, and their callers still read the file.
+  if (outPath === "--check") {
+    console.log(`✓ ${inPath} is well-formed`);
+    process.exit(0);
   }
   // defensive defaults
   report.meta ??= {};

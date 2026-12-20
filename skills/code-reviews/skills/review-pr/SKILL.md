@@ -540,8 +540,8 @@ you had to); the defaults above apply.
    post when the findings file's `meta.prNumber` disagrees with `--pr`, as the
    last-gate backstop. If the script is unavailable, do the three actions
    manually, in order:
-   - **Wipe the per-run directories unconditionally**: `rm -rf review-report/lenses
-     review-report/bundle`.
+   - **Wipe the per-run files unconditionally**: `rm -rf review-report/lenses
+     review-report/bundle review-report/evidence.json`.
      Lens files are per-run intermediates with no cross-run value — and a stale
      `conventions.json` from a previous PR's review will silently hydrate *that*
      PR's prose into this report if a live agent fails to overwrite it. Not
@@ -1297,9 +1297,12 @@ integration), so two seats cover A and B, three cover all, four start again.
 
 **Seats follow "External runners" above.** When the `second` runner (the arg,
 or the repo's `second:` line) has a writing form and that section admits it
-here, give it **one** seat, in that seat's worktree with its brief under
+here, give it **one** seat — the last one, with the focus the round-robin
+gives that seat — in that seat's worktree with its brief under
 `.review-seat/`, and keep the rest on the host, so the seats span model
-families. No runner is given a seat because it happens to be installed: a
+families. An adversary's worktree gets the installed dependencies linked in
+like any other, whoever runs the seat, and you write the seat's answer to
+`review-report/lenses/interrogate-<seat>.json` yourself. No runner is given a seat because it happens to be installed: a
 vendor receives a seat's materials only when it was named; record each seat's runner in
 `meta.interrogate.adversaries[].runner`. With a **single family,
 diversity comes from the brief, not the model** — the focuses above are that
@@ -1627,18 +1630,34 @@ fills `gates` the same way the baseline accepts it: the result from the run,
 `covers` from the pairing read off the workflow and the tool configs. With no
 such run, `gates` is empty and every changed file is in `uncovered`. Where
 nothing may be executed (not owned, no `## Trust`), `exercised` is empty by
-rule: say in `limitations` that nothing could be run on this checkout, so a
-reader can tell a change nobody was allowed to run from one nobody ran.
+rule: say in `limitations` that nothing could be run on this checkout, and,
+when the grade is written, put the same sentence first in
+`readiness.couldBreak` — the one field both the card and the published review
+print — so a reader can tell a change nobody was allowed to run from one
+nobody ran.
 `systemChange`'s two lists are the lens's per-primitive lists joined, each
 entry prefixed with its primitive's name. `seenRed` is `true` only when this run watched the test
 fail without the change; a new test nobody saw fail is `false`. Where an
 experiment may run (your own checkout, or a PR the repo's `## Trust` covers)
 and the review is at the medium tier or larger, find out for the tests the
-diff adds or changes: in a scratch worktree at the reviewed commit, put the
-diff's other files back to their base version (`git checkout <base> --
-<files>`, and delete the ones the diff added), run just those tests, and mark
-each one that fails `seenRed: true`. A test that still passes there does not
-test the change. Skip this when the diff has no test, or nothing but tests.
+diff adds or changes, in a scratch worktree at the reviewed commit, set up as
+an adversary seat's is ("Interrogate branch": hooks neutralized, the
+checkout's installed dependencies linked in, never an install) and removed
+when the step ends:
+
+1. Run the test files the diff adds or changes as they are. Only a test that
+   **passes here** is a candidate; if none run, say in `limitations` that the
+   step could not run and mark nothing.
+2. Put the diff's other files back to their base version (`git checkout
+   <base> -- <files>`, and delete the ones the diff added) and run the same
+   files again.
+3. Mark `seenRed: true` for each candidate that now **fails an assertion**. A
+   file that no longer loads (a missing import, a syntax error) proves only
+   that the test depends on the change's files: it stays `false`, and so does
+   a test that still passes. Per test where the runner names them, otherwise
+   per file.
+
+Skip this when the diff has no test, or nothing but tests.
 
 **Then grade.** The rules, the caps and the output shape live in
 `lenses/grade.md`:
@@ -1866,7 +1885,7 @@ contradiction between a lens's fetch and the stale Phase 0 measurement).
        "grade": "high" | "medium" | "low",              // the lower grader's
        "couldBreak": "<plain sentence or two>",
        "exercised": ["..."], "unproven": ["..."], "raiseBy": ["..."],   // the standing grader's
-       "graders": [{ "runner": "host" | "<runner>", "model"?: "<id>", "grade", "reason",   // host first
+       "graders": [{ "runner": "host" | "<runner>", "model"?: "<id>", "grade"?, "reason"?,   // host first; a failed seat has neither
                      "capped"?: "<the cap applied>", "failed"?: "<why it produced no grade>" }],
        "gap"?: "<one sentence: what the lower grader counted that the other did not>"
      },
@@ -1921,7 +1940,9 @@ contradiction between a lens's fetch and the stale Phase 0 measurement).
 **Findings-only mode (skip render).** Rendering is the *only* optional step — every
 phase before it is unchanged. When a caller asks for findings without the HTML report
 (e.g. the `resolve-review` skill or the `/review-fix` command, which chain straight
-into fixing), still write `review-report/findings.json` in step 4, then **skip steps 5–6**
+into fixing), still write `review-report/findings.json` in step 4, check it with
+`bun run <skill-dir>/render.ts review-report/findings.json --check` (the same
+refusals as a render, no page written; fix what it names), then **skip steps 5–6**
 and hand back the findings. The analysis, verify pass, and verdict are identical; only
 the artifact differs. Two mode-specific adjustments:
 

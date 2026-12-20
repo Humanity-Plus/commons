@@ -320,7 +320,12 @@ test("the readiness grade is defined once and its caps, shape and readers agree"
   expect(pr).toContain("**Two graders, one grade: the lower one stands.**");
   expect(pr).toContain("Do not send the answers back for a second round and do not average them");
   expect(pr).toContain("a grade above its cap is lowered to the cap");
-  expect(pr).toContain("mark each one that fails `seenRed: true`");
+  // Seen red means a test that passed with the change failed an assertion without it, not a file that stopped loading.
+  expect(pr).toContain("Only a test that **passes here** is a candidate");
+  expect(pr).toContain("Mark `seenRed: true` for each candidate that now **fails an assertion**");
+  // Findings-only runs write no page, so they check the file the callers read.
+  expect(pr).toContain("render.ts review-report/findings.json --check");
+  expect(read("review-pr/render.ts")).toContain('outPath === "--check"');
   expect(pr).toContain("The verdict carries no confidence label");
   expect(raw).not.toContain('"confidence": "high" | "medium" | "low", "summary"');
   for (const reader of ["render.ts", "publish.ts"]) {

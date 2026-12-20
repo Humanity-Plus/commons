@@ -522,7 +522,7 @@
   "limitations": [
     "Registry release dates for `left-pad` could not be re-verified offline; based on cached metadata.",
     "Zombies analysis assumes the existing test suite in `tests/pay` is complete.",
-    "Interrogation ran with 2 seats on an owned checkout; seats spanned two runner families (host agent, Codex CLI). Adversary worktrees removed after the rerun."
+    "Interrogation ran with 2 seats on an owned checkout; seats spanned two runner families (host agent, agy). Adversary worktrees removed after the rerun."
   ],
   "systemChange": {
     "mapPath": "docs/project/primitives.yaml",

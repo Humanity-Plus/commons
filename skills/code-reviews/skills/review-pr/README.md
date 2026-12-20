@@ -121,17 +121,23 @@ says what stands behind the change, and it is built from what was *run*: the
 gates that cover the changed files, tests seen failing without the change, the
 safety-fact probe, a verify skill's feature runs, what the adversaries tried.
 A change nobody exercised is not ready because nobody complained about it. The
-grade has hard caps — a surviving `high` finding or a violated invariant makes
-it `low`; a `medium` finding, an unproven safety fact, a touched invariant
-nothing enforces, a changed file no check covers, or a behavioural change
-nothing ran keeps it at `medium` — and it always says what would raise it.
+grade has hard caps, one table in `lenses/grade.md` — a surviving `critical`
+or `high` finding, a violated invariant, a contradicted safety fact or a check
+the change turned red makes it `low`; a `medium` finding, an unproven safety
+fact, a touched invariant nothing enforces, a changed file no check covers, or
+a behavioural change nothing ran keeps it at `medium` — and it always says
+what would raise it. On someone else's PR, where nothing may be run, the
+grade says so: it is `medium` at best, and the reason is on the card and in
+the published review.
 
 The **`second=<runner>[:<model>]` arg** brings in one other model family where
 a second opinion changes the outcome. That runner grades readiness
 independently from the same evidence (the report shows both grades; when they
 differ **the lower one stands**, with one sentence on what the lower grader
 counted — no second round, no averaging), reads the change once as the panel's
-generalist, and takes one adversary seat when interrogation runs. Set a repo
+generalist, and takes one adversary seat when interrogation runs. Its seats
+run only where an experiment may: your own checkout, or a PR the repo's
+`## Trust` covers. Set a repo
 default with a `second:` line under `## Review roles` in `REVIEW.md`
 (`second: agy:<model id>`); `second=none` skips it for one run. Its provider
 receives what its seats read, so the `panel` rules below apply to it.
@@ -255,7 +261,7 @@ tracked debt), labeled `review-debt`, ready for a scheduled fixer like the
 fixed pre-PR by `/review-fix`; debt flows through the tracker.
 
 **Model selection is role-based, not hardcoded:** every subagent fills a role
-(triage, lens, seams, blast-radius, adversary, verify, arbiter, holistic) mapped to a capability tier
+(triage, lens, seams, blast-radius, adversary, verify, arbiter, grader, holistic) mapped to a capability tier
 (`fast` / `balanced` / `strongest`) that resolves against whatever models the host
 tool offers — so nothing goes stale when models churn. Defaults live in `SKILL.md`
 ("Review roles & model tiers"); a repo can override them in a `## Review roles`

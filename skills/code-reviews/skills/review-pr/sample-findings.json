@@ -91,7 +91,7 @@
         },
         {
           "seat": "B",
-          "runner": "codex exec",
+          "runner": "agy",
           "brief": "State and time",
           "findings": 2,
           "kept": 1,
@@ -100,7 +100,8 @@
         }
       ],
       "interrogateOnly": 1,
-      "both": 0
+      "both": 0,
+      "why": "predicate"
     }
   },
   "verdict": {

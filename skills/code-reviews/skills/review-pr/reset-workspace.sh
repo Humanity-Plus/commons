@@ -12,7 +12,7 @@
 #         (a merge-forward review reads a merged tree), else meta.headSha.
 #
 # Actions, in order:
-#   1. rm -rf review-report/lenses review-report/bundle
+#   1. rm -rf review-report/lenses review-report/bundle review-report/evidence.json
 #                                            (per-run intermediates, never reused)
 #   2. archive a MISMATCHED findings.json   -> findings-<its-pr-or-branch>.json
 #      and the resolution.md that belongs to it -> resolution-<same label>.md
@@ -23,8 +23,8 @@ set -euo pipefail
 
 target="${1:-}"
 mkdir -p review-report
-rm -rf review-report/lenses review-report/bundle
-echo "✓ wiped review-report/lenses and review-report/bundle"
+rm -rf review-report/lenses review-report/bundle review-report/evidence.json
+echo "✓ wiped review-report/lenses, review-report/bundle and review-report/evidence.json"
 
 f="review-report/findings.json"
 if [[ -f "$f" ]]; then

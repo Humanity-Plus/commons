@@ -163,19 +163,19 @@ often an agent that never saw the convention — breaks it without one red check
 
 **Two words this step leans on.** An **entry point** is anything a caller
 outside the codebase can invoke: a public function, a route, a tool, a
-scheduled job. A function only other code can call is not one, and neither is
-a fixture or seed writer that exists for tests. A **write path** is one route
-from an entry point to a write of the primitive — count routes, not
-`insert`/`update` call sites.
+scheduled job, a function an operator runs by hand. A function only other
+code can call is not one, and neither is a fixture or seed writer that exists
+for tests. A **write path** is one route from an entry point to a write of
+the primitive — count routes, not `insert`/`update` call sites.
 
 **Say what holds each one**, by looking, never by assuming:
 
 | Held by | It counts when |
 |---|---|
 | a **type** | the compiler rejects the violating program |
-| a **test** | a named test asserts the property (not one example of it) and fails when it breaks |
+| a **test** | a named test asserts the property (not one example of it) and fails when it breaks. Reading the test is enough to say so; where you may execute (below) and you doubt it, break the guarded code in the scratch worktree, watch the test fail, and put the code back |
 | a **runtime check** | on **every** write path that exists today, a constraint, validator or guard refuses the violating write or normalises it away — wherever on the path it sits, and whether one guard covers them all or several cover them between them |
-| **nothing** | it holds by convention: at least one write path runs no such check (name it), even if what that path writes today happens to be valid |
+| **nothing** | it holds by convention: at least one write path runs no such check (name it), even if what that path writes today happens to be valid — because it only writes a value it just made, or because another rule keeps it from the violating state |
 
 The question is always about the write paths that exist: a guard each writer
 calls, or a test that lists the writers by name, holds the invariant today and
@@ -185,8 +185,9 @@ reason. If you doubt a classification, it is not held — treat it as nothing.
 
 **Try to break each one that nothing holds.** Mine them all first, then spend
 the attempts where a break costs most — data integrity, money, access — and
-stop at about five per invariant. This step installs dependencies and runs
-tests you write, so it runs only where the repo is yours **and** the commit
+stop at about five per invariant. This step installs dependencies, runs the
+repo's tests and tests you write, and may edit code in a scratch copy, so it
+runs only where the repo is yours **and** the commit
 you are mapping is your own work or your automation's; a colleague's branch or
 a fork checked out in your repo is neither, and when in doubt you skip the
 attempts. Work in a scratch worktree at that commit, where your harness keeps
@@ -195,8 +196,11 @@ there with the repo's lockfile-frozen install; a stale checkout's
 `node_modules` is not the dependency set of the commit you are testing. Write
 the smallest test that drives the **entry points** toward the violating state:
 the boundary value, the two calls in the other order, the same call twice, the
-call from the wrong role or tenant, the write path the guard is not on. Run it
-with the repo's own test command. Four outcomes:
+call from the wrong role or tenant, the write path the guard is not on. Set
+up what the attempt needs the way the repo's own tests do; the violating
+state itself has to come from an entry point. Run it with the repo's own test
+command, narrowed to the package and the file you wrote where the runner
+allows. Four outcomes:
 
 - **Reached** — the violating state exists after the calls. This is not an
   invariant, it is a **defect**. The failing test is the counterexample: copy
@@ -204,14 +208,18 @@ with the repo's own test command. Four outcomes:
   the moment it goes red, because the worktree does not outlive this step.
 - **Reached on an assumed input** — the entry point reads from an outside
   service the test fakes, and the state is reached only for something the
-  fake sends. Report it as a defect that is unconfirmed live, and name the
-  input: whether the real service ever sends it is the open question.
+  fake sends or does (an answer that never arrives counts). Report it as a
+  defect that is unconfirmed live, and name the input: whether the real
+  service ever behaves that way is the open question.
 - **Rejected** — every attempt is refused or normalised away. Look at what
   refused it. If every write path that exists runs a check that refuses the
   write or normalises it away, that is a runtime check you missed: reclassify
   the invariant as held.
   If an attempt failed for another reason — the test could not build the
-  input, an unrelated validator fired first — nothing holds it.
+  input, an unrelated validator fired first — nothing holds it. When that
+  other rule is what keeps an unguarded path from the violating state today,
+  name the rule in the report: the invariant leans on it, and nothing says
+  so.
 - **Not drivable** — no test setup reaches the entry point, or it needs live
   data. The invariant stays **argued**; say what blocked the attempt.
 
@@ -237,7 +245,7 @@ What each outcome becomes:
 | Outcome | In the map | In the report (Step 5) |
 |---|---|---|
 | held by a type, test or check | listed under `invariants`; the file that defines what holds it — the type, the test, the helper or constraint, not each caller — is in the primitive's `sources`, and the prose map names it beside the invariant | counted |
-| held by nothing, attempts rejected or not drivable | listed under `invariants` **and** repeated under `unenforced` | a follow-up that adds the guard, smallest first |
+| held by nothing, attempts rejected or not drivable | listed under `invariants` **and** repeated under `unenforced`; a guard that covers some of its write paths still goes in `sources`, since a diff that loosens it weakens the invariant | a follow-up that adds the guard, smallest first |
 | reached, or reached on an assumed input | **not** listed as an invariant; a *Known loose ends* entry | a defect, ranked above drift, with the counterexample test and, where one was assumed, the input |
 
 Tests written in the scratch worktree are not committed with the mapping PR.
@@ -306,7 +314,9 @@ primitives:
       - Agents may set draft/in_review but never approve.
       - Approval requires every section ready or n/a, at least one ready.
     # Optional. The invariants above, copied word for word, that no type, test
-    # or runtime check holds. An empty list says every one is enforced.
+    # or runtime check holds. An empty list says every one is enforced. One
+    # string, one claim: split a string that holds two when only one of
+    # them is unenforced.
     unenforced:
       - Agents may set draft/in_review but never approve.
     relates_to: [product, requirement, feature]

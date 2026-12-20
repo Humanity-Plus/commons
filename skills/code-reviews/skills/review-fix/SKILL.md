@@ -23,6 +23,10 @@ The user may pass a target when invoking the skill (e.g. `/review-fix <target>`)
 - A **PR number/URL** → allowed **iff the PR is yours**, see below.
 - **Nothing** → review the current branch against `main`, then fix on it.
 
+`interrogate[=N]`, `interrogate=0` and `second=<runner>` go to `review-pr`
+unchanged. Without them the review decides for itself: on a behavioural change
+of medium size or larger it also runs adversaries against the branch.
+
 This skill **writes code**, so it's for work you own in local mode.
 
 **The PR-argument rule (the safety posture flips on it):** a PR argument is fine
@@ -67,7 +71,7 @@ the code under review.
    file is stale. Run it before the lenses start, never while they run.)
 2. **Review (findings only).** Invoke the `review-pr` skill in **findings-only mode**:
    run the same full lens sequence as a normal review — triage → first-five, conventions,
-   warm, zombies, preflight, intent → verify → arbiter — exactly as normal, write
+   warm, zombies, preflight, intent → verify → arbiter → readiness grade — exactly as normal, write
    `review-report/findings.json`, but **skip the HTML render step** (no `report.html`,
    don't open a browser). (`intent` runs whenever a spec source exists — the PR body, linked issues, or a
    spec file under `docs/specs/` matching the branch — and self-skips only when
@@ -85,7 +89,8 @@ the code under review.
    (nothing is being published, so `request-changes`/`approve` means nothing here):
    *"N blockers (critical/high) · M should-fix (medium) · R rule breaches (the `low`/`nitpick`
    findings in `resolve-review`'s default fix set) · K advisories · C classes — X
-   of them now fixed, the classes hardened or handed back."* Order matters: **unfixable blockers come first**, above the
+   of them now fixed, the classes hardened or handed back · readiness as reviewed: <grade>."* The
+   grade was given before the fixes: say so, and list the steps in its `raiseBy` the fixes did not do. Order matters: **unfixable blockers come first**, above the
    fixed-count — the fix phase can't do commit-level remediation (rebase, merge,
    revert) or deploy actions, and those hand-backs are often the only findings that
    will actually bite on merge; they must not read like an appendix. Then the

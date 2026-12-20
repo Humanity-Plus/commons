@@ -94,7 +94,8 @@ callbacks; avoid unchecked `as` casts outside a validation boundary.
 <!--
   Optional, and a real security decision: `execution: collaborators` lets the
   review skill EXECUTE this repo's PRs on reviewers' machines (baseline checks,
-  experiments, merged-tree gates) when the PR author has write access here and
+  experiments, merged-tree gates, and adversary seats on behavioural changes
+  of medium size and up) when the PR author has write access here and
   the head branch lives in this repo — never forks. For teams reviewing each
   other's PRs in a private org. The skill reads this from the base branch only,
   so a PR can't grant itself trust. To opt in, move the line below out of its
@@ -106,7 +107,8 @@ callbacks; avoid unchecked `as` casts outside a validation boundary.
 <!--
   A second, separate decision: `runners: agy, codex` names the other vendors'
   agent runners that may read this repo's code as review seats (the review
-  skill's `panel` arg, and an `interrogate` seat on an external runner). Each
+  skill's `panel` and `second` args: a reading seat, a readiness grader, and an
+  adversary seat that also runs the code). Each
   name is a provider that receives what its seat reads. Reviewers on their own
   repos need no line; on this repo, a reviewer who is not its owner gets such a
   seat only when the runner is named here. Read from the base branch only.

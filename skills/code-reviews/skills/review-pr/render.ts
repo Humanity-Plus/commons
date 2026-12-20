@@ -26,7 +26,8 @@
  *     "interrogate"?: {          // per-seat ledger when the interrogate branch ran
  *       "adversaries": [{ "seat": string, "runner": string, "brief": string,
  *                         "findings": number, "kept": number, "dropped": number, "droppedWhy"?: string }],
- *       "interrogateOnly"?: number, "both"?: number },
+ *       "interrogateOnly"?: number, "both"?: number,
+ *       "why"?: "predicate" | "arg" },  // what turned the branch on
  *     "panel"?: {                // per-seat ledger when the panel branch ran: one read-only
  *                                // generalist seat per external runner (another model family)
  *       "seats": [{ "runner": string, "model"?: string, "findings": number,
@@ -211,6 +212,7 @@ interface Meta {
     }>;
     interrogateOnly?: number;
     both?: number;
+    why?: string;
   };
   panel?: {
     seats?: Array<{ runner: string; model?: string; findings?: number; kept?: number; dropped?: number; droppedWhy?: string; failed?: string }>;
@@ -316,9 +318,24 @@ export function validateReport(r: any): string[] {
       errs.push('verdict.decision is missing — expected "approve" | "comment" | "request-changes"');
   }
   if (r.readiness !== undefined) {
+    const grades = Object.keys(READINESS).join(" | ");
     if (!isObj(r.readiness)) errs.push("readiness must be an object { grade, … }");
-    else if (!readinessOf(r.readiness.grade))
-      errs.push(`readiness.grade "${r.readiness.grade}" is not one of ${Object.keys(READINESS).join(" | ")}`);
+    else {
+      const rd = r.readiness;
+      if (!readinessOf(rd.grade)) errs.push(`readiness.grade "${rd.grade}" is not one of ${grades}`);
+      for (const k of ["exercised", "unproven", "raiseBy"])
+        if (rd[k] !== undefined && !(Array.isArray(rd[k]) && rd[k].every((s: unknown) => typeof s === "string")))
+          errs.push(`readiness.${k} must be an array of strings`);
+      if (rd.graders !== undefined && !Array.isArray(rd.graders)) errs.push("readiness.graders must be an array");
+      else
+        for (const g of rd.graders ?? []) {
+          if (!isObj(g) || typeof g.runner !== "string") errs.push("readiness.graders: each entry is an object with a runner");
+          else if (g.grade !== undefined && !readinessOf(g.grade))
+            errs.push(`readiness.graders: ${g.runner}'s grade "${g.grade}" is not one of ${grades}`);
+          else if (g.grade === undefined && !g.failed)
+            errs.push(`readiness.graders: ${g.runner} has neither a grade nor a failed reason`);
+        }
+    }
   }
   if (r.findings !== undefined && !Array.isArray(r.findings)) errs.push("findings must be an array");
   else
@@ -423,7 +440,7 @@ const READINESS: Record<string, { label: string; color: string }> = {
   medium: { label: "Medium", color: "var(--warn)" },
   low: { label: "Low", color: "var(--danger)" },
 };
-const readinessOf = (grade: unknown) =>
+export const readinessOf = (grade: unknown) =>
   typeof grade === "string" && Object.hasOwn(READINESS, grade) ? READINESS[grade] : undefined;
 
 // ---------- helpers ----------
@@ -897,7 +914,7 @@ function verdictBadge(r: Report): string {
   const grade = readinessOf(r.readiness?.grade);
   return `<div class="verdict" style="--vc:${meta.color}">
     <span class="verdict-label">${esc(meta.label)}</span>
-    ${grade ? `<span class="verdict-conf">Merge readiness: ${esc(grade.label)}</span>` : ""}
+    ${grade ? `<span class="verdict-readiness">Merge readiness: ${esc(grade.label)}</span>` : ""}
   </div>`;
 }
 
@@ -906,9 +923,9 @@ function verdictBadge(r: Report): string {
 // this says what stands behind a change even when the review found nothing.
 function readinessCard(r: Report): string {
   const rd = r.readiness;
-  if (!rd) return "";
   const m = r.meta;
-  const g = readinessOf(rd.grade) ?? { label: String(rd.grade), color: "var(--muted)" };
+  const g = readinessOf(rd?.grade);
+  if (!rd || !g) return "";
   const list = (title: string, cls: string, mark: string, items?: string[]) =>
     items?.length
       ? `<div class="rd-col"><h3>${title}</h3><ul class="rd-list ${cls}">${items
@@ -921,7 +938,7 @@ function readinessCard(r: Report): string {
       const xg = readinessOf(x.grade);
       const said = x.failed
         ? `<span class="rd-failed">no grade — ${renderInline(x.failed, m)}</span>`
-        : `<span class="sc-pill" style="--pc:${xg?.color ?? "var(--muted)"}">${esc(xg?.label ?? x.grade ?? "?")}</span>${
+        : `<span class="sc-pill" style="--pc:${xg?.color ?? "var(--muted)"}">${esc(xg?.label ?? "?")}</span>${
             x.reason ? `<span class="rd-why">${renderInline(x.reason, m)}</span>` : ""
           }${x.capped ? `<span class="rd-capped">capped: ${renderInline(x.capped, m)}</span>` : ""}`;
       return `<li><span class="rd-who">${who}</span>${said}</li>`;
@@ -1600,7 +1617,8 @@ function interrogateCard(r: Report): string {
     "No interrogate-only findings — everything the adversaries proved, a lens had already found."
   );
   const families = new Set(seats.map((a) => (a.runner ?? "").split(/[\s:/]/)[0]).filter(Boolean));
-  return `<section class="card"><h2>Interrogation <span class="section-tag">eval</span>
+  const why = ig.why === "predicate" ? "ran by default" : ig.why === "arg" ? "asked for" : "eval";
+  return `<section class="card"><h2>Interrogation <span class="section-tag">${why}</span>
     <span class="head-total">${seats.length} seat${seats.length === 1 ? "" : "s"} · ${families.size} runner famil${families.size === 1 ? "y" : "ies"}</span></h2>
     <div class="holi-stats irg-stats">${evalStat(ig.interrogateOnly ?? only.length, "interrogate only")}${evalStat(ig.both ?? 0, "both")}</div>
     ${table}${list}</section>`;
@@ -1732,7 +1750,7 @@ function page(r: Report): string {
     background:color-mix(in srgb,var(--vc) 10%,var(--panel));white-space:nowrap}
   .verdict-label{font-weight:600;font-size:15px;letter-spacing:-.01em;
     color:color-mix(in srgb,var(--vc) 88%,var(--head))}
-  .verdict-conf{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em}
+  .verdict-readiness{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em}
 
   /* compact stats bar */
   .stats-bar{display:flex;justify-content:space-between;align-items:center;gap:10px 18px;flex-wrap:wrap;

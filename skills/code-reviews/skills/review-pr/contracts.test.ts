@@ -145,7 +145,7 @@ test("the external-runner gate is stated once, both branches cite it, and its se
     "the seat also needs its runner named on a `runners:` line in the base branch's `## Trust` section",
     "the seat is refused and noted",
     "**Each seat gets a scratch worktree, never the review checkout.**",
-    "**The brief carries the report-only lines itself**",
+    "**A reading seat's brief carries the report-only lines itself**",
     "says the seat **has no shell**",
     "never quietly rerun on the host",
     "a reading seat is never handed a writing mode",
@@ -285,9 +285,6 @@ test("an unenforced invariant means the same in the map, the lens, the report an
   expect(flat(read("review-pr/SKILL.md"))).toContain("none of them is in a primitive's `sources`");
 });
 
-// The readiness grade has one definition (lenses/grade.md) and three places
-// that must agree with it: the phase that runs it, the report shape, and the
-// two scripts that print it. The caps are the part a grader may not soften.
 test("the primitives lens classifies a new writer and a deleted guard, and lists a broken invariant once", () => {
   const lens = flat(read("review-pr/lenses/primitives.md"));
   // Each sentence closes a choice a live run of the lens had to make on its own.
@@ -296,6 +293,9 @@ test("the primitives lens classifies a new writer and a deleted guard, and lists
   expect(lens).toContain("one you put in `invariantsViolated` goes in no other list");
 });
 
+// The readiness grade has one definition (lenses/grade.md) and three places
+// that must agree with it: the phase that runs it, the report shape, and the
+// two scripts that print it. The caps are the part a grader may not soften.
 test("the readiness grade is defined once and its caps, shape and readers agree", () => {
   const raw = consumers["review-pr"];
   const pr = flat(raw);
@@ -304,8 +304,11 @@ test("the readiness grade is defined once and its caps, shape and readers agree"
     "a surviving `critical` or `high` finding",
     "a violated invariant",
     "a surviving `medium` finding",
+    "a safety fact whose `status` is `unproven`",
     "a touched invariant in `invariantsUnenforced`",
     "a behavioural change that nothing in `exercised` ran",
+    "Each cap reads one field of the packet",
+    "A test with `seenRed: false` does not count",
     "**Unproven is not fine.**",
     "**Say what would raise it.**",
   ]) expect(grade, cap).toContain(cap);
@@ -317,17 +320,38 @@ test("the readiness grade is defined once and its caps, shape and readers agree"
   expect(pr).toContain("**Two graders, one grade: the lower one stands.**");
   expect(pr).toContain("Do not send the answers back for a second round and do not average them");
   expect(pr).toContain("a grade above its cap is lowered to the cap");
+  expect(pr).toContain("mark each one that fails `seenRed: true`");
   expect(pr).toContain("The verdict carries no confidence label");
   expect(raw).not.toContain('"confidence": "high" | "medium" | "low", "summary"');
   for (const reader of ["render.ts", "publish.ts"]) {
     expect(read(`review-pr/${reader}`), reader).toContain("readiness");
-    expect(read(`review-pr/${reader}`), reader).not.toContain("} confidence`");
+    expect(read(`review-pr/${reader}`), reader).not.toMatch(/(verdict|\bv)\??\.confidence/); // a preflight finding's own `confidence` stays
   }
-  // the packet's fields are what the grader's brief says it is handed
-  for (const key of ["gates", "uncovered", "exercised", "findings", "lenses", "limitations"]) {
+  // the packet's fields are what the grader's brief says it is handed: every
+  // key the brief names is in the packet's own block, not merely somewhere in the file
+  const packet = raw.slice(raw.indexOf("**Assemble the evidence packet yourself"), raw.indexOf("`gates` and `uncovered` come from"));
+  for (const key of ["triage", "blastRadius", "systemChange", "gates", "uncovered", "exercised", "findings", "lenses", "limitations"]) {
     expect(grade, key).toContain(`\`${key}\``);
-    expect(raw, key).toContain(`"${key}"`);
+    expect(packet, key).toContain(`"${key}"`);
   }
+  // the lens returns its invariant lists per primitive; the packet says how they are joined
+  expect(pr).toContain("`systemChange`'s two lists are the lens's per-primitive lists joined");
+  // graded on what the report will carry, and the last run's packet never survives a reset
+  expect(pr).toContain("**Then run Phase 3.6**");
+  expect(read("review-pr/reset-workspace.sh")).toContain("rm -rf review-report/lenses review-report/bundle review-report/evidence.json");
+  // every role in the table is in the README's list and the example's
+  const roles = [...raw.matchAll(/^\| `([a-z-]+)` \| .* \| `(?:fast|balanced|strongest)` \|$/gm)].map((m) => m[1]);
+  expect(roles).toContain("grader");
+  const listed = (text: string, re: RegExp) => (text.match(re)?.[1] ?? "").split(/[\s,]+/);
+  const inReadme = listed(read("review-pr/README.md"), /fills a role\s*\(([^)]*)\) mapped/);
+  const inExample = listed(read("review-pr/REVIEW.example.md"), /Roles: ([^—]*)—/);
+  for (const role of roles) {
+    expect(inReadme, `README: ${role}`).toContain(role);
+    expect(inExample, `REVIEW.example.md: ${role}`).toContain(role);
+  }
+  // the two callers that fix findings repeat the grade as one given before the fixes
+  expect(flat(read("review-fix/SKILL.md"))).toContain("readiness as reviewed: <grade>");
+  expect(flat(consumers["resolve-review"])).toContain("repeat it as *readiness as reviewed*");
 });
 
 // Interrogation runs by predicate, and the predicate reads a flag triage sets.
@@ -335,6 +359,12 @@ test("the readiness grade is defined once and its caps, shape and readers agree"
 test("interrogate's default, the triage flag it reads, and the second-family arg are stated consistently", () => {
   const raw = consumers["review-pr"];
   const pr = flat(raw);
+  // the small-diff path triages inline and still has to set the flag the predicate reads
+  expect(pr).toContain("the `behavioural` flag as `lenses/triage.md` defines it");
+  // a branch cannot name a vendor for its own review, and a runner's sandbox is not what bounds a writing seat
+  expect(pr).toContain("so a branch cannot name a vendor for its own review");
+  expect(pr).toContain("**`--sandbox` is not a boundary.**");
+  expect(pr).toContain("**An adversary seat is the one writing seat.**");
   expect(flat(read("review-pr/lenses/triage.md"))).toContain("`behavioural` is `true` when the diff changes what the software does when it runs");
   expect(read("review-pr/lenses/triage.md")).toContain('"behavioural": true');
   expect(pr).toContain("triage set `behavioural: true`, the ladder picked the **medium tier or larger**, and the trust gate below passes");

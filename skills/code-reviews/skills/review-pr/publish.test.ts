@@ -441,7 +441,8 @@ test("the review body carries the readiness grade, and names a disagreement betw
     gap: "The second grader counted the unexercised retry path.",
   };
   const body = buildReview({ ...REPORT, readiness }, new Map(), { event: "COMMENT", bodyOnly: true }).body;
-  expect(body).toContain("**Merge readiness: Low.** Every capture goes through `charge.ts`.");
+  // The grade, why it stands (the standing grader's reason), then what could break.
+  expect(body).toContain("**Merge readiness: Low.** Nothing ran the retry path. Every capture goes through `charge.ts`.");
   expect(body).toContain("Graders differ — host: medium, gemini-4-neon-high: low; the lower grade stands. The second grader counted");
   expect(body).toContain("To raise it: Add a test for the double retry; Probe the queue");
   expect(body).not.toContain("confidence");
@@ -452,6 +453,25 @@ test("the review body carries the readiness grade, and names a disagreement betw
   // No grade, no line: an older findings file still publishes.
   expect(readinessLine(REPORT)).toBe("");
   expect(buildReview(REPORT, new Map(), { event: "COMMENT", bodyOnly: true }).body).not.toContain("Merge readiness");
+  const older = { ...REPORT, verdict: { ...REPORT.verdict, confidence: "high" } };
+  const olderBody = buildReview(older as any, new Map(), { event: "COMMENT", bodyOnly: true }).body;
+  expect(olderBody).not.toContain("confidence");
+  expect(olderBody).not.toContain("Merge readiness");
+
+  // The sparse shapes: a grade alone, one grader, a differing pair with no gap.
+  expect(readinessLine({ ...REPORT, readiness: { grade: "high" } })).toBe("**Merge readiness: High.**");
+  expect(readinessLine({ ...REPORT, readiness: { grade: "low", graders: [{ runner: "host", grade: "low" }] } })).toBe("**Merge readiness: Low.**");
+  // A grade the orchestrator lowered says which cap set it, not the grader's reason for the higher one.
+  const capped = { grade: "medium", graders: [{ runner: "host", grade: "medium", reason: "Nothing open.", capped: "a changed file no gate covers" }] };
+  expect(readinessLine({ ...REPORT, readiness: capped })).toBe("**Merge readiness: Medium.** Capped: a changed file no gate covers.");
+  // Found by an adversary seat: a failed seat's stray grade is no disagreement, and a blank model falls back to the runner.
+  const failedWithGrade = { grade: "medium", graders: [{ runner: "host", grade: "medium" }, { runner: "agy", grade: "low", failed: "timed out" }] };
+  expect(readinessLine({ ...REPORT, readiness: failedWithGrade })).not.toContain("Graders differ");
+  const blankModel = { grade: "low", graders: [{ runner: "host", model: "", grade: "medium" }, { runner: "agy", model: "gemini", grade: "low" }] };
+  expect(readinessLine({ ...REPORT, readiness: blankModel })).toContain("Graders differ — host: medium, gemini: low");
+  expect(readinessLine({ ...REPORT, readiness: { grade: "low", graders: readiness.graders } })).toEndWith("the lower grade stands.");
+  // A grade the validator refuses is never printed as one.
+  expect(readinessLine({ ...REPORT, readiness: { grade: "bogus" } } as any)).toBe("");
 });
 
 test("buildReview embeds the recap block in the body when recapMd is passed", () => {

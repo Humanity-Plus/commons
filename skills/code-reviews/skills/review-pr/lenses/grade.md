@@ -54,10 +54,12 @@ Answer three questions, in this order, and let the answers set the grade.
    contract, and whether a revert undoes it. A migration, a backfill, a
    deleted column, a sent message or a published package is not undone by
    reverting the commit.
-2. **How much of that was exercised?** Only what ran counts: a gate that
-   covers the changed file and ended green, a test that fails when the
-   behaviour regresses, a probe, a driven feature, an adversary's attempt.
-   Reading the code predicts what it does; it does not exercise it.
+2. **How much of that was exercised?** Only what ran counts, and it comes in
+   two kinds. A gate that covers the changed file and ended green shows the
+   change did not break what was already tested. The entries in `exercised` —
+   a test seen failing without the change, a probe, a driven feature, an
+   adversary's attempt — show the changed behaviour itself was run. Reading
+   the code predicts what it does; it does not exercise it.
 3. **What is still open?** Surviving findings, an unproven safety fact, a
    touched invariant nothing enforces, a changed file no gate covers, a lens
    that did not run, anything `limitations` names.
@@ -65,10 +67,23 @@ Answer three questions, in this order, and let the answers set the grade.
 **Caps — apply these before any judgment. The lowest one that applies is the
 ceiling.**
 
-| Grade is | When any of these holds |
+Each cap reads one field of the packet, so two readers get the same answer:
+
+| Grade is | When the packet shows any of these |
 |---|---|
-| `low` | a surviving `critical` or `high` finding · a violated invariant · a safety fact that is `contradicted` · a gate that is red because of this change |
-| at most `medium` | a surviving `medium` finding · an `unproven` safety fact on a change whose blast radius `impact` is not `contained` · a touched invariant in `invariantsUnenforced` · a changed file in `uncovered` that is not a test or documentation · a behavioural change that nothing in `exercised` ran · a change a revert does not undo, with no rehearsal in `exercised` |
+| `low` | a surviving `critical` or `high` finding in `findings` · a violated invariant (`systemChange.invariantsViolated` is not empty) · a safety fact whose `status` is `contradicted` · a gate whose `result` is `red` (red with the change, green without it) |
+| at most `medium` | a surviving `medium` finding in `findings` · a safety fact whose `status` is `unproven` · a touched invariant in `invariantsUnenforced` · a changed file in `uncovered` that is not a test or documentation · a behavioural change that nothing in `exercised` ran (`triage.behavioural` is `true` and no entry counts, below) |
+
+**What counts in `exercised`.** An entry counts when it ran the changed
+behaviour and could have failed: a test with `seenRed: true`, a probe, a
+verify skill's feature run, an adversary seat. A test with `seenRed: false`
+does not count, because nobody has seen it fail. A green gate is not in
+`exercised` at all: it shows the change did not break what was already
+tested, which is why a file no gate covers has its own cap.
+
+One more ceiling is yours alone, because the packet has no field for it: a
+change a revert does not undo (question 1) that nothing in `exercised`
+rehearsed is at most `medium`.
 
 `high` is what is left: none of the above, and every behavioural part of the
 change was exercised by something that ran and would have failed. A change

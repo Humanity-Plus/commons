@@ -76,7 +76,7 @@
  */
 
 import { basename, dirname, join } from "node:path";
-import { isClass, normalizeReport, offHead, validateReport } from "./render.ts";
+import { isClass, normalizeReport, offHead, readinessOf, validateReport } from "./render.ts";
 
 // ---------- types (subset of render.ts's schema) ----------
 type Sev = "critical" | "high" | "medium" | "low" | "nitpick";
@@ -420,20 +420,26 @@ export function classesLine(report: Report, meta: Report["meta"] = {}): string {
   return `**${classes.length} class${classes.length === 1 ? "" : "es"} — fix the class, not the instance** (the same mistake at several sites, a rule resting on prose, or a defect a past review found):\n${items.join("\n")}`;
 }
 
-// One line for the blast-radius lens: collateral impact on existing system
-// behavior (new shape) or the legacy safety-fact line when only safetyFact is
-// present. Markdown that a reviewer reads before any finding.
 // The readiness grade as the review body carries it: the grade, what could
 // break, and the steps that would raise it. With two graders that differ, who
 // said what and why.
 export function readinessLine(report: Report, meta: Report["meta"] = {}): string {
   const rd = report.readiness;
-  if (!rd?.grade) return "";
-  const lines = [`**Merge readiness: ${cap(rd.grade)}.**${rd.couldBreak ? ` ${toGfm(rd.couldBreak, meta)}` : ""}`];
-  const graded = (rd.graders ?? []).filter((g) => g.grade);
+  if (!rd || !readinessOf(rd.grade)) return "";
+  // A seat that failed gave no grade, whatever its entry carries.
+  const graded = (rd.graders ?? []).filter((g) => g.grade && !g.failed);
+  // Why this grade: the cap that set it, else the reason of the grader whose
+  // grade stands (the host's on a tie, listed first).
+  const standing = graded.find((g) => g.grade === rd.grade);
+  const why = standing?.capped ? `Capped: ${standing.capped}.` : standing?.reason;
+  const lines = [
+    [`**Merge readiness: ${cap(rd.grade)}.**`, why && toGfm(why, meta), rd.couldBreak && toGfm(rd.couldBreak, meta)]
+      .filter(Boolean)
+      .join(" "),
+  ];
   if (graded.length > 1 && new Set(graded.map((g) => g.grade)).size > 1)
     lines.push(
-      `Graders differ — ${graded.map((g) => `${g.model ?? g.runner}: ${g.grade}`).join(", ")}; the lower grade stands.${
+      `Graders differ — ${graded.map((g) => `${g.model || g.runner}: ${g.grade}`).join(", ")}; the lower grade stands.${
         rd.gap ? ` ${toGfm(rd.gap, meta)}` : ""
       }`
     );
@@ -441,6 +447,9 @@ export function readinessLine(report: Report, meta: Report["meta"] = {}): string
   return lines.join("\n\n");
 }
 
+// One line for the blast-radius lens: collateral impact on existing system
+// behavior (new shape) or the legacy safety-fact line when only safetyFact is
+// present. Markdown that a reviewer reads before any finding.
 export function blastRadiusLine(report: Report, meta: Report["meta"] = {}): string {
   const br = report.blastRadius;
   if (!br) return "";

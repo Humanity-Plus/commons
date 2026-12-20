@@ -124,12 +124,16 @@ you every skill twice.
   `second`.
 - **When you pass `second=<runner>`, or your `REVIEW.md` sets `second:`:**
   that runner (the Codex CLI, Antigravity's `agy`, a delegation tool your
-  harness provides) grades merge readiness, reads the change once, and takes
-  one adversary seat, each in a scratch worktree holding the tracked files at
-  the reviewed commit. Its brief, the diff, the review's evidence summary and
-  whatever tracked files it reads go to that provider under your own login. On
-  a repo that is not yours the runner must also be named on the `runners:`
-  line of the repo's `## Trust`.
+  harness provides) grades merge readiness, reads the change once, and, when
+  adversaries run, takes one adversary seat. Each seat starts in a scratch
+  worktree holding the tracked files at the reviewed commit, and its brief,
+  the diff, the review's evidence summary and whatever it reads go to that
+  provider under your own login. The adversary seat runs commands on your
+  machine as you, the way a Claude adversary seat does; a runner's sandbox
+  flag is not what confines it (a probe of `agy`'s wrote outside the seat's
+  folder), its brief is. These seats run only on your own checkouts or on
+  collaborators' PRs under `## Trust`, and on a repo that is not yours the
+  runner must also be named on that section's `runners:` line.
 - **Your change, when you pass `panel=<runner>`:** each runner you name (the
   Codex CLI, Antigravity's `agy`, a delegation tool your harness provides) gets
   one seat in a scratch worktree holding the tracked files at the reviewed
@@ -182,7 +186,7 @@ skill in Lauren Tan's ([poteto](https://github.com/poteto)) MIT-licensed
 phrasing and wired to this toolkit's trust model; the `interrogate` arg
 adapts pstack's `interrogate` and `arena` skills the same way — adversaries
 that must prove a finding with a run, kept only when a rerun reproduces it,
-with model-family diversity where a second runner exists; and
+with model-family diversity where a second runner is named; and
 `create-verify-skill` adapts pstack's `create-verification-skill` and
 `maintain-verification-skill` — a generated, repo-local skill that drives the
 real app with launch / doctor / drive / evidence / cleanup and a feature map

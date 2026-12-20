@@ -44,6 +44,18 @@ test("reset keeps findings that describe the checked-out commit", () => {
   expect(existsSync(join(dir, "review-report", "findings.json"))).toBe(true);
 });
 
+test("reset wipes the last run's evidence packet with the other per-run files", () => {
+  const { dir, head } = scratchRepo();
+  writeFindings(dir, head);
+  mkdirSync(join(dir, "review-report", "bundle"), { recursive: true });
+  writeFileSync(join(dir, "review-report", "evidence.json"), '{"gates":[{"command":"bun test","result":"green"}]}');
+  expect(run(dir, "reset-workspace.sh", "24").exitCode).toBe(0);
+  // The grader reads this file as what happened in THIS run; a survivor from
+  // the last PR would be graded as this one's evidence.
+  expect(existsSync(join(dir, "review-report", "evidence.json"))).toBe(false);
+  expect(existsSync(join(dir, "review-report", "bundle"))).toBe(false);
+});
+
 test("reset archives findings for the same PR once new commits land", () => {
   const { dir } = scratchRepo();
   writeFindings(dir, "0000000000000000000000000000000000000000");

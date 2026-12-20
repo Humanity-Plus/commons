@@ -340,7 +340,10 @@ For each task, smallest blast radius first:
    green after), the rule-table row added or raised, and any architecture move
    handed back for its own PR.
 2. Write `review-report/resolution.md` (for `/resolve-review`) and/or report the same
-   table to chat (for `/review-fix`). Lead with the **"over to you"** list ranked by
+   table to chat (for `/review-fix`). When `findings.json` has a `readiness`
+   grade, repeat it as *readiness as reviewed* with the steps in its `raiseBy`
+   these fixes did not do: the grade was given before the fixes, and a fix
+   nobody re-graded has not raised it. Lead with the **"over to you"** list ranked by
    severity — advisory + failed items, and above all any finding whose remediation
    is **commit-level or operational** (a rebase, a migration, a deploy step): this
    skill structurally can't apply those, and they're often the only findings that

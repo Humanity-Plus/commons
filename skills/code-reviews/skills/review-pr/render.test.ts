@@ -798,6 +798,9 @@ test("interrogation card renders the per-seat ledger, runner families, and inter
   const html = page(igReport as any);
   expect(html).toContain("Interrogation");
   expect(html).toContain("2 seats · 2 runner families");
+  expect(html).toContain('Interrogation <span class="section-tag">eval</span>'); // no `why`: an older file
+  const byDefault = { ...igReport, meta: { ...igReport.meta, interrogate: { ...igReport.meta.interrogate, why: "predicate" } } };
+  expect(page(byDefault as any)).toContain('Interrogation <span class="section-tag">ran by default</span>');
   expect(html).toContain("codex exec");
   expect(html).toContain("State and time");
   expect(html).toContain("rerun passed");
@@ -915,4 +918,36 @@ test("holistic beside panel: a finding the host generalist also found is holisti
   const holistic = html.slice(hStart, html.indexOf("</section>", hStart));
   expect(holistic).toContain("Generalist and panel, no lens"); // a decomposition gap, shown where that is measured
   expect(holistic).not.toContain("Family only");
+});
+
+test("a malformed readiness block is refused by name, and a sparse or older report still renders", () => {
+  const base = { meta: { title: "t" }, verdict: { decision: "comment", summary: "ok" }, triage: { groups: [], skipped: [] }, findings: [] };
+  const errs = (readiness: unknown) => validateReport({ ...base, readiness }).join(" | ");
+  // A model wrote a sentence where a list belongs, or a seat returned nothing:
+  // the renderer says which field, it does not throw from inside the card.
+  expect(errs({ grade: "low", raiseBy: "Run the tests" })).toContain("readiness.raiseBy must be an array of strings");
+  expect(errs({ grade: "low", exercised: [1] })).toContain("readiness.exercised must be an array of strings");
+  expect(errs({ grade: "low", graders: { runner: "host" } })).toContain("readiness.graders must be an array");
+  expect(errs({ grade: "low", graders: [null] })).toContain("each entry is an object with a runner");
+  expect(errs({ grade: "low", graders: [{ runner: "host", grade: "bogus" }] })).toContain(`host's grade "bogus"`);
+  expect(errs({ grade: "low", graders: [{ runner: "host" }] })).toContain("neither a grade nor a failed reason");
+  expect(errs("low")).toContain("readiness must be an object");
+  expect(errs(["low"])).toContain("readiness must be an object");
+  expect(errs({})).toContain('readiness.grade "undefined"');
+  expect(errs({ grade: "low", graders: [{ runner: "codex", failed: "timed out" }] })).toBe("");
+
+  const sparse = page({ ...base, readiness: { grade: "low" } } as any);
+  expect(sparse).toContain("<h2>Merge readiness");
+  expect(sparse).not.toContain("undefined");
+  expect(sparse).not.toContain("Why the graders differ.");
+  // The card never prints a grade the validator would refuse.
+  expect(page({ ...base, readiness: { grade: "bogus" } } as any)).not.toContain("<h2>Merge readiness");
+
+  // A findings file from before the grade: a confidence label, no readiness.
+  const older = { ...base, verdict: { decision: "comment", confidence: "high", summary: "ok" } };
+  expect(validateReport(older)).toEqual([]);
+  const olderHtml = page(older as any);
+  expect(olderHtml).toContain("Comment");
+  expect(olderHtml).not.toContain("Merge readiness");
+  expect(olderHtml).not.toContain("confidence");
 });

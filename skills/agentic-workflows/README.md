@@ -41,10 +41,11 @@ None beyond `gh auth login`. Say "catch me up" in a thread you've come back to.
   the thread's pull requests and issues.
 - **Changes it makes without asking**, and only to what the thread itself
   started and you own: it stops the thread's leftover processes by their
-  recorded PID; when the work is done, it closes your own PRs and issues that
-  other work made redundant, removes the thread's worktree if it holds nothing
-  uncommitted or unpushed, deletes the merged local branch with `git branch -d`,
-  and settles the thread. It never merges, rebases, pushes, discards
+  recorded PID, unless you asked to keep them running; when the work is done,
+  it closes your own PRs and issues that other work made redundant, removes
+  the thread's worktree if it holds nothing uncommitted, unpushed, or
+  gitignored beyond dependency and build output, deletes the merged local
+  branch, and settles the thread. It never merges, rebases, pushes, discards
   uncommitted work, or touches anything someone else owns.
 - **To GitHub, through your `gh` login:** the close of a superseded PR or issue,
   with a one-line comment saying what replaced it. Nothing else is posted.

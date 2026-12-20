@@ -60,10 +60,11 @@ each one again before repeating it.
 - **Processes the thread started.** Check each one by its recorded PID and
   command line, never by port or process name.
 
-Then call it: the work is **done** when its PR merged or the default branch
-no longer has the problem, and **open** otherwise. Call it done only on
-clear evidence. A borderline case stays open, and the report names the
-doubt.
+Then call it: the work is **done** when the latest ask landed (its PR
+merged, or the default branch no longer has the problem) and nothing from
+step 1 still waits on the user, such as a question they never answered.
+Otherwise it is **open**. Call it done only on clear evidence. A borderline
+case stays open, and the report names the doubt.
 
 ## 3. Do the follow-ups that need no judgment
 
@@ -75,27 +76,48 @@ Always:
 
 - **Stop processes the thread started and left running.** A dev server or
   watcher from a stale thread is orphaned; the next step can start a fresh
-  one. Stop each by its PID, after checking its command line still matches.
+  one. Stop each by its PID, and only when its command line is still the one
+  the thread recorded. A process the user asked to keep running stays up:
+  report its PID and port instead.
 
 When the work is done, also:
 
-- **Close what it superseded.** An open PR or issue from this thread that
-  the user authored, made redundant by work that landed elsewhere: close it
-  with a one-line reason that links what replaced it. If the user's setup
-  marks agent-written GitHub comments (for example the
-  `github-comment-attribution` skill), mark this one too.
-- **Remove the worktree and branch.** If the thread worked in its own
-  worktree and it holds no uncommitted or unpushed work, remove it with
-  `git worktree remove` and delete the merged local branch with
-  `git branch -d`. Leave a dirty worktree in place and report what's in it.
+- **Close what it superseded.** An open PR or issue from this thread whose
+  author is the signed-in user (`gh api user --jq .login`), made redundant by
+  a PR or commit that merged elsewhere: close it with a one-line reason that
+  links that PR or commit. If the user's setup marks agent-written GitHub
+  comments (for example the `github-comment-attribution` skill), mark this
+  one too.
+- **Remove the worktree and branch.** Only when the thread worked in its own
+  worktree and that worktree holds nothing to lose:
+  - Nothing uncommitted, and nothing ignored beyond dependency and build
+    output such as `node_modules/`. Check with
+    `git status --porcelain --ignored` inside it: plain `git status` hides
+    ignored files like `.env` or a local database, and
+    `git worktree remove` deletes them without asking.
+  - Nothing unpushed. A commit counts as pushed when a remote branch has it
+    or it is the merged PR's head (`gh pr view <n> --json state,headRefOid`).
+    After a squash merge the remote branch is often deleted, so that second
+    case is the common one.
+
+  Then run both steps as one command from the main checkout, and make it
+  the last shell command of the run, since the session may be standing in
+  the worktree it removes:
+  `cd <main checkout> && git worktree remove <path> && git branch -d <branch>`.
+  Use `-D` in place of `-d` only when the local tip is the merged PR's
+  `headRefOid`: `-d` refuses a squash-merged branch once its remote branch
+  is gone. Anything that fails a check stays in place, and the report says
+  what's in it.
 - **Settle the thread, last.** If the host can mark a thread done (settle,
   archive, resolve), do it as the final action, and only after every
   follow-up above succeeded. A settled thread tells the user the work is
-  finished, so it must never be settled with anything left behind.
+  finished, so it must never be settled with anything left behind: a
+  worktree, branch, or process left in place keeps it open.
 
-Never, as a follow-up: merge, rebase, push, force anything, discard
-uncommitted work, or close, comment on, or clean up anything someone else
-owns. Those are next steps for the user to approve.
+Never, as a follow-up: merge, rebase, push, force anything (beyond the
+`git branch -D` case above), discard uncommitted work, or close, comment on,
+or clean up anything someone else owns. Those are next steps for the user to
+approve.
 
 ## 4. Report
 
@@ -108,7 +130,8 @@ Otherwise write plain English, with no commit logs and no play-by-play:
 - **Decided so far:** up to three decisions that constrain what's left, each
   with its reason. Leave the line out if there are none.
 - **Where it stands:** the branch and PR link, what's built, live CI and
-  review state, uncommitted work, and how far the default branch has moved.
+  review state, uncommitted work, processes still running (PID and port),
+  and how far the default branch has moved.
 - **Cleaned up:** the follow-ups done in step 3. Leave the line out if there
   were none.
 - **Waiting on:** you (quote the unanswered question), me, or something

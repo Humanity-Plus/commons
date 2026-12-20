@@ -380,3 +380,24 @@ test("interrogate's default, the triage flag it reads, and the second-family arg
   expect(pr).not.toContain("only with the `interrogate[=N]` arg");
 });
 
+// The lenses read the repo's rules from the base ref, and a change can delete
+// or reword the rule it breaks (a repo turning rule prose into tests does it
+// in one diff). A skeptic that reads only the checkout finds no rule and
+// refutes a valid finding, so the brief hands over the base ref and verify.md
+// says to read the rule's file from it. Both must hold: one without the other
+// is a ref nobody uses, or a command with nothing to fill it in.
+test("a cited rule is looked up on the base ref: the brief hands it over and verify.md reads from it", () => {
+  const LOOKUP = "`git show <base>:<path>`";
+  const verify = flat(read("review-pr/verify.md"));
+  expect(verify).toContain("and the **base ref** the review's rules were read from");
+  expect(verify).toContain(`with ${LOOKUP}, before the checkout's copy`);
+  expect(verify).toContain("a rule that is on base counts when the checkout no longer has it");
+  expect(verify).toContain("the rule is in neither the base copy nor the checkout's");
+  expect(verify, "a rule missing from the checkout alone must not refute").not.toContain("the rule is not in the file");
+  const raw = consumers["review-pr"];
+  const phase3 = flat(raw.slice(raw.indexOf("### Phase 3 — Verify"), raw.indexOf("### Phase 3.5")));
+  expect(phase3).toContain("**A cited rule is looked up on base, whoever checks it.**");
+  expect(phase3).toContain(`answered with ${LOOKUP} before the checkout's copy`);
+  expect(phase3).toContain("the **base ref** (`<base>`)");
+  expect(phase3).toContain("The citation fails only when the rule is in neither copy.");
+});

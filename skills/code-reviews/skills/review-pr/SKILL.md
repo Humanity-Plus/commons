@@ -1530,8 +1530,27 @@ turned a green branch red. When the suggestion is a concrete patch: apply it on
 scratch, run the **targeted** gates (typecheck/lint on the touched file), then
 revert by **inverse edit** (the mutation-revert safety rules apply — never a
 file-level `git restore` over uncommitted work). Judgment-`fixWorks` remains only
-where gates can't express the question or the checkout is untrusted. Pass it the same
-**repository review context** and, if you gathered one, the **stack summary** —
+where gates can't express the question or the checkout is untrusted.
+
+**A cited rule is looked up on base, whoever checks it.** A change is graded
+by the rules on `<base>` (in PR mode, and whenever the bundle is built, that
+is the only copy a lens is handed), and it can delete or reword the very rule
+it breaks: a repo that turns a rule's prose into a test deletes the prose in
+the same diff. A check that reads only the checkout then finds no rule and
+refutes a valid `conventions` finding. So "is the cited rule in the file it
+names?" is answered with `git show <base>:<path>` before the checkout's copy:
+by you when you settle the finding inline, and by the verify subagent, whose
+brief carries the base ref for it (`verify.md` states the same rule). A rule
+that is on base counts when the checkout no longer has it; the verification
+note says that the change removes or rewords it, so the report's reader knows.
+A rule only the checkout has counts too, as it did before: the change adds it,
+or moves it there from another file, and accepting it can only keep a finding
+against the change, never drop one. The citation fails only when the rule is
+in neither copy.
+
+**Brief each verify subagent with what settles scope and rule lookups.** Pass
+it the same **repository review context**, the **base ref** (`<base>`), and,
+if you gathered one, the **stack summary** —
 a finding that the context declares out-of-scope (e.g. a missing migration in a
 greenfield repo) or that a descendant PR already reverts/supersedes should be
 **refuted** (or **weakened** to `low` with a "reverted downstream in #NNN" note). It

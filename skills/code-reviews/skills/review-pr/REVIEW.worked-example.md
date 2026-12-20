@@ -1,26 +1,31 @@
 # Review instructions — a worked example
 
-This is a lightly sanitized version of the `REVIEW.md` from one of our production
-apps (a single-package SaaS: Convex backend, TanStack Start web app). It shows what
-a *mature* review context looks like after a few months of real reviews — every line
-below earned its place by killing a repeat false positive or catching a real bug
-class. Start new repos from `REVIEW.example.md` (the skeleton) and let yours grow
-toward this shape.
+This is a sanitized version of the `REVIEW.md` from one of our production apps (a
+single-package SaaS: Convex backend, TanStack Start web app), with its rules laid
+out the way we now recommend: checks where a machine can decide, a rule table in
+`AGENTS.md`, and this file for a reviewer's judgment. It shows what a *mature*
+review context looks like after a few months of real reviews — every line below
+earned its place by killing a repeat false positive or catching a real bug class.
+Start new repos from `REVIEW.example.md` (the skeleton) and let yours grow toward
+this shape. A repo that keeps a `docs/conventions/` folder names it in the opening
+paragraph instead, with the file that covers each area.
 
 ---
 
 # Review instructions
 
 Repo-level guidance for code review (human or agent, e.g. the `review-pr` skill).
-Project rules live in [docs/conventions/](docs/conventions/README.md) — frame
-findings against those actual rules and cite them; prefer `[Convention]` /
-`[Known gap]` framing over generic advice. Read the convention files covering the
-diff's area **fully** before reviewing:
+The rules have three homes:
 
-- Web UI → [react.md](docs/conventions/react.md), [typescript.md](docs/conventions/typescript.md)
-- Routes, data loading, auth gating → [tanstack-start.md](docs/conventions/tanstack-start.md)
-- Backend (`convex/`) → [convex.md](docs/conventions/convex.md)
-- Tests (or missing tests) → [testing.md](docs/conventions/testing.md)
+- **Checks.** What a machine can decide is a test, a lint rule or a type, and CI
+  runs it on every PR.
+- **The rule table.** [AGENTS.md](AGENTS.md) lists every rule under "Rules and
+  what enforces them", beside the check that enforces it, or `prose only` with
+  the reason where nothing does.
+- **This file.** What only a reviewer can judge.
+
+Frame findings against those actual rules and cite them, not generic advice. A
+`prose only` row has no check behind it, so a breach of it is yours to find.
 
 ## What Important means here
 
@@ -45,13 +50,13 @@ Structure, readability, naming, and refactoring suggestions are low/nit at most.
 
 - **Auth and ownership on every new/changed backend function**: caller resolved
   server-side, tenant-scoped access through the shared ownership guard, internal-only
-  functions not exposed as public. ([convex.md](docs/conventions/convex.md))
+  functions not exposed as public. (AGENTS.md rule table, `prose only`)
 - **Args validators** on every public function; bounded user strings; indexed reads
-  (no unbounded `.collect()`). ([convex.md](docs/conventions/convex.md))
+  (no unbounded `.collect()`). (AGENTS.md rule table, `prose only`)
 - **Backend logic is covered with `convex-test`**, including the unauthenticated and
   not-owner branches; prefer asserting on thrown-error messages (e.g.
   `/invalid or expired/i`) over just the happy path.
-  ([testing.md](docs/conventions/testing.md))
+  (AGENTS.md rule table, `prose only`)
 - **Release automation invariants** (Important if violated): no manual `"version"`
   bump in package.json, no manual CHANGELOG.md edits, PR title is a conventional
   commit — it becomes the squash-merge commit message the release tooling reads.

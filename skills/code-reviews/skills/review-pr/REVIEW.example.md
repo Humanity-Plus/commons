@@ -12,6 +12,10 @@ specific, and **self-contained** (neither tool expands `@`-imports — put rules
 It is guidance about the repo, **not** a place to blanket-approve PRs or suppress whole
 classes of real bugs. Delete the sections you don't need; length dilutes the rest.
 
+Put here only what a reviewer has to judge. A rule a test, a lint or a type can
+check belongs there, and `AGENTS.md` lists every rule beside what enforces it
+(the skill's README, "Where to keep your rules").
+
 ## What Important means here
 
 Reserve high-severity ("Important") for findings that break behavior, leak data, or
@@ -44,10 +48,15 @@ Rules this repo commits to (the `conventions` lens flags violations, citing the 
 - `ctx.db.get` throws on a malformed id — treat that as a real defect, not a nitpick.
 - Backend logic is covered with `convex-test`; prefer asserting on thrown-error
   messages (e.g. `/invalid or expired/i`) over just the happy path.
-- Project rules live in `docs/conventions/**` and `AGENTS.md` — frame findings against
-  those actual rules and cite them; prefer `[Convention]` / `[Known gap]` framing over
-  generic advice. Read the files covering the diff's area **fully** before reviewing
-  (e.g. web UI → `react.md`; backend → `convex.md`; routes/forms → `tanstack-start.md`).
+- **Where the rules live.** Mechanical rules are tests, lints and types, and CI
+  reports those. `AGENTS.md` lists every rule under `## Rules and what enforces
+  them`: a row that says `prose only` has no check behind it, so a breach of it
+  is yours to find. Frame findings against those actual rules and cite them,
+  not generic advice.
+- If you also keep a `docs/conventions/` folder, name it here and say which file
+  covers which area (e.g. web UI → `react.md`; backend → `convex.md`), so those
+  files are read **fully** before reviewing; prefer its `[Convention]` /
+  `[Known gap]` framing where the docs use one. Delete this bullet otherwise.
 - **Reference consumers of shared infrastructure** — name them so reviews compare
   against them instead of accepting a re-implementation (e.g. `identity_control` is
   the reference consumer of the shared image-upload stack; a new consumer must reuse

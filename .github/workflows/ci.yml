@@ -23,8 +23,8 @@ jobs:
       - name: Check plugin names match across manifests and docs
         run: bun run check-plugin-names
 
-      - name: Check every SKILL.md has strict-YAML frontmatter
-        run: bun run check-skill-frontmatter
+      - name: Check every SKILL.md is in the bundle layout with strict-YAML frontmatter
+        run: bun run check-skills
 
       - name: Test the manifest scripts
         run: node --test scripts/*.test.mjs

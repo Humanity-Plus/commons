@@ -111,12 +111,17 @@ test("harden-rules names fix-the-class's entry point, and its prose and its gate
   expect(flat(read("fix-the-class/SKILL.md"))).toContain("**A rule from a `harden-rules` ledger.**");
   const taught = [...read("harden-rules/SKILL.md").matchAll(/^\| `([a-z ]+)` \|/gm)].map((row) => row[1]);
   expect(taught).toEqual([...DESTINATIONS]);
+  // every key the gate reads on a proof is one the prose shows on a row
+  const gate = read("harden-rules/check-ledger.ts");
+  const proofKeys = [...new Set([...gate.matchAll(/\b(?:proof|run)\.([a-z]+)/g)].map((use) => use[1]))].sort();
+  expect(proofKeys).toEqual(["clean", "command", "exit", "lens", "plant", "reported", "severity"]);
+  for (const key of proofKeys) expect(skill).toContain(`"${key}":`);
   // a hard rule is one the lens grades where review-pr marks a class
   const band = "`medium` or higher";
   expect(skill).toContain(band);
   expect(flat(consumers["review-pr"])).toContain(`**${band}**`);
-  expect(read("harden-rules/check-ledger.ts")).toContain('new Set(["medium", "high", "critical"])');
-  expect(read("harden-rules/check-ledger.ts")).toContain("Rules and what enforces them");
+  expect(gate).toContain('new Set(["medium", "high", "critical"])');
+  expect(gate).toContain("Rules and what enforces them");
 });
 
 // Gate selection is one rule: CI's set, each gate shown to cover the changed

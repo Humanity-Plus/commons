@@ -38,7 +38,7 @@ function ledger(patch: Record<string, Row> = {}, drop: string[] = []) {
       emphasis: "hard",
       destination: "guard",
       home: "bun run lint",
-      proof: { plant: "src/a.ts imports internal/db", command: "bun run lint", exit: 1 },
+      proof: { plant: "src/a.ts imports internal/db", command: "bun run lint", clean: 0, exit: 1 },
     },
     {
       id: "fixtures",
@@ -80,21 +80,44 @@ test("a line of the old text that no row covers fails: the claim that never reac
   const result = check(ledger({}, ["fixtures", "bun"]));
   expect(result.problems.map(({ kind, where }) => `${kind} ${where}`)).toEqual(["uncovered AGENTS.md:6-7"]);
   expect(result.problems[0]?.message).toContain("Prefer small fixtures");
+  expect(found(ledger({}, ["persona"]))).toEqual(["uncovered AGENTS.md:14"]);
+});
+
+test("a row that spans two claims fails, whatever its destination, unless it is kept", () => {
+  expect(found(ledger({ import: { lines: [5, 6] } }, ["fixtures"]))).toEqual(["unplaced import (AGENTS.md:5)"]);
+  expect(found(ledger({ bun: { lines: [6, 7] } }, ["fixtures"]))).toEqual(["unplaced bun (AGENTS.md:6)"]);
+  expect(found(ledger({ bun: { lines: [7, 9] } }))).toEqual(["unplaced bun (AGENTS.md:7)"]);
+  expect(found(ledger({ status: { lines: [13, 14] } }, ["persona"]))).toEqual(["unplaced status (AGENTS.md:13)"]);
+  expect(found(ledger({ bun: { lines: [6, 7], destination: "keep" } }, ["fixtures"]))).toEqual([]);
 });
 
 test("a destination without its reason, or a guard without its enforcer, fails", () => {
   expect(found(ledger({ bun: { reason: " " }, import: { home: undefined } }))).toEqual(["unplaced import (AGENTS.md:5)", "unplaced bun (AGENTS.md:7)"]);
 });
 
-test("a row whose home changed fails without a proof", () => {
+test("a row whose home changed fails without a proof, and a proof says what was planted", () => {
   expect(found(ledger({ import: { proof: undefined } }))).toEqual(["unproven import (AGENTS.md:5)"]);
   expect(found(ledger({ fixtures: { proof: undefined } }))).toEqual(["unproven fixtures (AGENTS.md:6)"]);
+  const unplanted = check(ledger({ import: { proof: { command: "bun run lint", clean: 0, exit: 1 } } }));
+  expect(unplanted.problems.map(({ kind, message }) => `${kind}: ${message}`)).toEqual(["unproven: its proof does not say what was planted: record it in `proof.plant`"]);
 });
 
-test("a guard that passed on the plant is not a proof", () => {
-  const result = check(ledger({ import: { proof: { plant: "src/a.ts imports internal/db", command: "bun run lint", exit: 0 } } }));
-  expect(result.problems.map(({ kind }) => kind)).toEqual(["unproven"]);
-  expect(result.problems[0]?.message).toContain("`bun run lint` passed on the plant");
+test("a guard that passed on the plant, or was red before it, is not a proof", () => {
+  const proof = { plant: "src/a.ts imports internal/db", command: "bun run lint", clean: 0, exit: 1 };
+  const passed = check(ledger({ import: { proof: { ...proof, exit: 0 } } }));
+  expect(passed.problems.map(({ kind }) => kind)).toEqual(["unproven"]);
+  expect(passed.problems[0]?.message).toContain("`bun run lint` passed on the plant");
+
+  const alreadyRed = check(ledger({ import: { proof: { ...proof, clean: 127, exit: 127 } } }));
+  expect(alreadyRed.problems.map(({ kind }) => kind)).toEqual(["unproven"]);
+  expect(alreadyRed.problems[0]?.message).toContain("was already failing without the plant");
+
+  for (const incomplete of [{ command: "" }, { clean: undefined }, { exit: "1" }]) {
+    const { problems } = check(ledger({ import: { proof: { ...proof, ...incomplete } } }));
+    expect(problems.map(({ kind, message }) => `${kind}: ${message}`)).toEqual([
+      "unproven: its proof needs the check `command` and its exit code without the plant (`clean`) and on it (`exit`)",
+    ]);
+  }
 });
 
 test("a prose-only rule needs the lens to report the plant in both of two runs", () => {
@@ -116,8 +139,9 @@ test("a hard rule the lens now grades below medium fails unless the lowering is 
   expect(found(ledger({ fixtures: { emphasis: "hard", proof: { plant: "a 400-line fixture", lens: lens("medium", "high") } } }))).toEqual([]);
 });
 
-test("a rule without its source emphasis fails, since a lowering could not be seen", () => {
-  expect(found(ledger({ persona: { emphasis: undefined }, bun: { emphasis: "important" } }))).toEqual(["lowered bun (AGENTS.md:7)", "lowered persona (AGENTS.md:14)"]);
+test("a rule without its source emphasis fails, since a lowering could not be seen; deleted text needs none", () => {
+  expect(found(ledger({ persona: { emphasis: undefined }, fixtures: { emphasis: "important" } }))).toEqual(["lowered fixtures (AGENTS.md:6)", "lowered persona (AGENTS.md:14)"]);
+  expect(found(ledger({ bun: { emphasis: undefined } }))).toEqual([]);
 });
 
 test("rows that point outside their file, repeat an id, or name an uninventoried file are malformed", () => {
@@ -125,7 +149,62 @@ test("rows that point outside their file, repeat an id, or name an uninventoried
   expect(found(ledger({ bun: { id: "import" } }))).toContain("malformed import (AGENTS.md:7)");
   expect(found(ledger({ bun: { file: "docs/style.md" } }))).toContain("malformed bun (docs/style.md:7)");
   expect(found({ files: ["AGENTS.md"], rows: [] })).toEqual(["malformed ledger"]);
+  expect(found({ base: "0123abc", files: [], rows: [] })).toEqual(["malformed ledger"]);
   expect(found({ ...ledger(), base: "--output=x" })).toEqual(["malformed ledger"]);
+});
+
+// A rules file written the way real ones are: a wrapped list item with
+// sub-points, cells with markdown in them, a line stuck to the table, and a
+// second table that is not the rules table.
+const RULES = [
+  "# Rules", // 1
+  "",
+  "- Never ship on a Friday,", // 3
+  "  unless the release is:",
+  "  - a security fix",
+  "  - a revert", // 6
+  "",
+  "## Rules and what enforces them", // 8
+  "",
+  "| Rule | Enforced by |", // 10
+  "|:---|---:|",
+  "| Unions are spelled out | prose only: `a \\| b` is judged by eye |", // 12
+  "| Name things plainly | **Prose only**: taste |", // 13
+  "Never rename a public export.", // 14
+  "",
+  "## Commands", // 16
+  "",
+  "| Command | Does |", // 18
+  "|---|---|",
+  "| `bun test` | runs the tests |", // 20
+].join("\n");
+
+function rules(patch: Record<string, Row> = {}, files = ["RULES.md"]) {
+  const proof = { plant: "a breach", command: "bun run lint", clean: 0, exit: 1 };
+  const rows: Row[] = [
+    { id: "title", lines: [1, 1], destination: "keep", reason: "not a rule" },
+    { id: "friday", lines: [3, 6], emphasis: "hard", destination: "guard", home: "bun run lint", proof },
+    { id: "heading", lines: [8, 11], destination: "keep", reason: "not a rule" },
+    { id: "unions", lines: [12, 12], emphasis: "hard", destination: "prose only", reason: "judged by eye" },
+    { id: "names", lines: [13, 13], emphasis: "soft", destination: "prose only", reason: "taste" },
+    { id: "rename", lines: [14, 14], emphasis: "hard", destination: "guard", home: "bun run lint", proof },
+    { id: "commands", lines: [16, 20], destination: "keep", reason: "not a rule" },
+  ];
+  const input = { base: "0123abc", files, rows: rows.map((row) => ({ file: "RULES.md", claim: row.id, ...row, ...patch[String(row.id)] })) };
+  return checkLedger(input, () => RULES).problems.map(({ kind, where }) => `${kind} ${where}`);
+}
+
+test("only a body row of the rules table counts as a rule that has not moved", () => {
+  expect(rules()).toEqual([]);
+  const unmoved = { emphasis: "hard", destination: "guard", home: "bun run lint", proof: undefined };
+  expect(rules({ heading: { ...unmoved, lines: [10, 10] } })).toContain("unproven heading (RULES.md:10)");
+  expect(rules({ heading: { ...unmoved, lines: [11, 11] } })).toContain("unproven heading (RULES.md:11)");
+  expect(rules({ commands: { ...unmoved, lines: [20, 20] } })).toContain("unproven commands (RULES.md:20)");
+  expect(rules({ names: { lines: [13, 14] } })).toContain("unproven names (RULES.md:13)");
+});
+
+test("each inventoried file is covered by its own rows", () => {
+  expect(rules({}, ["RULES.md", "docs/RULES.md"])).toEqual(["uncovered docs/RULES.md:1-20"]);
 });
 
 // The command line: the inventoried files are read from the ledger's base

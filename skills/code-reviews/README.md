@@ -121,6 +121,11 @@ you every skill twice.
   Generated skills are written to run only against a local or
   disposable instance, never a shared, staging, or production deployment, and
   the verify skill never runs on anyone else's PR.
+- **Your rule files, when you run `harden-rules`:** on a branch you own, it
+  runs the repo's checks, commits, and deletes rule prose from `AGENTS.md`,
+  `CLAUDE.md`, `REVIEW.md` and your convention docs without asking again,
+  once its gate script passes. The violations it plants to prove each rule
+  stay in a scratch worktree and never reach the branch.
 - **Your change, when it is behavioural and the review is medium-sized or
   larger** (or you pass `interrogate`): adversaries execute it in scratch
   worktrees, on your own checkouts or on collaborators' PRs when `REVIEW.md`

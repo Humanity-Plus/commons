@@ -36,8 +36,9 @@ Three properties of the loop, learned the hard way:
 
 A PR to this toolkit should hold these, and say so:
 
-1. **Tests green** — `bun test` in `skills/review-pr/` (renderer, publisher,
-   recap). Renderer changes need new assertions, including hostile-content cases:
+1. **Tests green** — `bun test` in `skills/`, which runs every skill's tests
+   (`review-pr`'s renderer, publisher, recap, workspace and contracts;
+   `harden-rules`' ledger gate). Renderer changes need new assertions, including hostile-content cases:
    everything rendered derives from an untrusted diff.
 2. **The default-path byte-equivalence constraint** — a small-PR report rendered
    from a pre-change findings file must be byte-identical outside `<style>`.

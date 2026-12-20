@@ -10,8 +10,8 @@
 //         Run it inside the repository: the inventoried files are read from
 //         the ledger's `base` commit, since the conversion moves their lines.
 //
-// Exit 0  every line is in a row, every row is placed, every row whose home
-//         changed is proven, and no rule was lowered without a reason
+// Exit 0  every line is in a row, every row is one placed claim, every row
+//         whose home changed is proven, and no rule was lowered without a reason
 // Exit 1  problems, one per line on stderr, each naming what to do
 // Exit 2  the ledger could not be read at all
 //
@@ -20,12 +20,12 @@
 //     "files": ["AGENTS.md", …],
 //     "rows": [{
 //       "id": "agents-3", "file": "AGENTS.md", "lines": [27, 30],
-//       "claim": "…", "emphasis": "hard" | "soft", "asWritten": "…",
+//       "claim": "…", "emphasis": "hard" | "soft" (guard, prose only), "asWritten": "…",
 //       "destination": "guard" | "prose only" | "delete" | "keep",
 //       "home": "<guard: the command or file that enforces it>",
 //       "reason": "<prose only, delete, keep: why>",
 //       "lowered": "<prose only: why it now binds less than its source>",
-//       "proof": { "plant": "…", "command": "…", "exit": 1 }               guard
+//       "proof": { "plant": "…", "command": "…", "clean": 0, "exit": 1 }   guard
 //              | { "plant": "…", "lens": [{ "reported": true, "severity": "medium" }, …] }   prose only
 //     }] }
 import { readFileSync } from "node:fs";
@@ -40,6 +40,7 @@ const TABLE_HEADING = /^#+\s+Rules and what enforces them\s*$/;
 const HARD_SEVERITIES = new Set(["medium", "high", "critical"]);
 // `base` reaches git as an argument, so it is a SHA and nothing else.
 const BASE = /^[0-9a-f]{7,40}$/;
+const LIST_ITEM = /^(\s*)(?:[-*+]|\d+[.)])\s/;
 
 export type ProblemKind = "malformed" | "uncovered" | "unplaced" | "unproven" | "lowered";
 export interface Problem {
@@ -76,19 +77,31 @@ function tableRows(lines: string[]): Map<number, "guard" | "prose only"> {
     const cells = line.trim().replace(/^\|/, "").replace(/\|$/, "").split(/(?<!\\)\|/);
     const isSeparator = cells.every((cell) => /^\s*:?-+:?\s*$/.test(cell));
     if (seen === 1 || isSeparator) return;
-    const enforcedBy = (cells.at(-1) ?? "").trim().replace(/^[`*_]+/, "");
-    rows.set(index + 1, /^prose only\b/i.test(enforcedBy) ? "prose only" : "guard");
+    rows.set(index + 1, /^\s*[`*_]*prose only\b/i.test(cells.at(-1) ?? "") ? "prose only" : "guard");
   });
   return rows;
 }
 
+/** Whether a row covers more than one paragraph, list item or table row: a second claim riding along unplaced. */
+function spansClaims(block: string[]): boolean {
+  const depths = block.map((line) => LIST_ITEM.exec(line)?.[1]?.length);
+  const top = depths[0] ?? Infinity;
+  const items = depths.filter((depth) => depth !== undefined && depth <= top);
+  const tableLines = block.filter((line) => line.trimStart().startsWith("|"));
+  return items.length > 1 || tableLines.length > 1 || block.some((line) => line.trim() === "");
+}
+
 function proofProblem(destination: "guard" | "prose only", proof: unknown): string | null {
-  if (!isRecord(proof) || !text(proof.plant)) {
+  if (!isRecord(proof)) {
     return "its home changed and it has no proof: plant one violation in the scratch worktree and record what happened in `proof`";
   }
+  if (!text(proof.plant)) return "its proof does not say what was planted: record it in `proof.plant`";
   if (destination === "guard") {
-    if (!text(proof.command) || !Number.isInteger(proof.exit)) {
-      return "its proof needs the check `command` that ran on the plant and its `exit` code";
+    if (!text(proof.command) || !Number.isInteger(proof.clean) || !Number.isInteger(proof.exit)) {
+      return "its proof needs the check `command` and its exit code without the plant (`clean`) and on it (`exit`)";
+    }
+    if (proof.clean !== 0) {
+      return `\`${text(proof.command)}\` was already failing without the plant, so its failure on the plant proves nothing: get it green first`;
     }
     return proof.exit === 0
       ? `\`${text(proof.command)}\` passed on the plant, so nothing enforces the rule yet: close the hole in the guard, or place the row elsewhere`
@@ -107,8 +120,8 @@ export function checkLedger(ledger: unknown, readAtBase: (file: string) => strin
   const problems: Problem[] = [];
   const add = (kind: ProblemKind, where: string, message: string) => problems.push({ kind, where, message });
 
-  if (!isRecord(ledger) || !Array.isArray(ledger.files) || !Array.isArray(ledger.rows) || !BASE.test(text(ledger.base))) {
-    add("malformed", "ledger", "needs `base` (the commit SHA the inventory read, from `git rev-parse HEAD`), a `files` list and a `rows` list");
+  if (!isRecord(ledger) || !Array.isArray(ledger.files) || ledger.files.length === 0 || !Array.isArray(ledger.rows) || !BASE.test(text(ledger.base))) {
+    add("malformed", "ledger", "needs `base` (the commit SHA the inventory read, from `git rev-parse HEAD`), a `files` list naming at least one file, and a `rows` list");
     return { problems, summary: "" };
   }
 
@@ -167,12 +180,16 @@ export function checkLedger(ledger: unknown, readAtBase: (file: string) => strin
     }
     if (destination !== "guard" && !text(row.reason)) add("unplaced", where, `is \`${destination}\` with no \`reason\``);
     if (destination === "keep") return;
+    if (spansClaims(lines.slice(first - 1, last))) {
+      return add("unplaced", where, `spans more than one paragraph, list item or table row, so a second claim has no destination of its own: split it, one row per claim (only a \`keep\` row covers a stretch)`);
+    }
+
+    if (destination === "delete") return;
 
     const emphasis = text(row.emphasis);
     if (emphasis !== "hard" && emphasis !== "soft") {
       add("lowered", where, "has no `emphasis` (hard or soft, as its source wrote it), so a lowering could not be seen");
     }
-    if (destination === "delete") return;
 
     const stays = first === last && tables.get(file)?.get(first) === destination;
     if (stays) return;

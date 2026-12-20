@@ -17,13 +17,14 @@ bookkeeping a rewrite of that size needs.
 3. **Converts**: each `guard` row goes through `fix-the-class`; each
    `prose only` row is written into `## Rules and what enforces them`.
 4. **Proves** every rule that moved with one planted violation in a scratch
-   worktree. A guard passes when the repo's check command fails on the plant.
+   worktree. A guard passes when the repo's check command passes without the
+   plant and fails on it.
    A prose rule passes when the `conventions` lens, given the new rule files
    and the planted diff, reports it in both of two runs, at a severity that
    matches the source's emphasis.
 5. **Gates**: `check-ledger.ts` reads the ledger and exits non-zero when a
-   line of the old text is in no row, a row has no destination, a moved row
-   has no passing proof, or a hard rule is now graded lower with no recorded
+   line of the old text is in no row, a row has no destination or holds more
+   than one claim, a moved row has no passing proof, or a hard rule is now graded lower with no recorded
    reason. The old prose is deleted only after it passes.
 6. **Reports** what could not be proven, what was lowered, what moved where,
    what was deleted and why, and the rules-table diff.

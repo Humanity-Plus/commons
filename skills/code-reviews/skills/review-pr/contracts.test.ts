@@ -417,4 +417,10 @@ test("a rule the change removes is said in the finding's evidence, and the fixer
   expect(fixer).toContain(`whose \`evidence\` carries the line \`review-pr\` adds, ${LINE}`);
   expect(fixer, "dedupe appends lines after it, so the line is not always last").not.toContain("ends with the line");
   expect(fixer).toContain("**A rule this branch removes — check before you apply.**");
+  // The verify pass that writes the line skips low/nitpick findings, which is
+  // every conventions finding in a repo that caps craft at `low`. So the fixer
+  // selects them without `verified` and reads the cited file itself.
+  expect(flat(raw)).toContain("(skip `low`/`nitpick` to save budget)");
+  expect(fixer).toContain("they carry no `verified` field: the second bullet, and a threshold of `low` or `nitpick`, select them without it");
+  expect(fixer).toContain("So does one whose `rule` names a file that no longer holds that rule in your checkout");
 });

@@ -2,9 +2,9 @@
 // Fails when a skill file sits outside skills/<bundle>/skills/<name>/SKILL.md,
 // the one path both install lanes and the Website workflow read, or when its
 // frontmatter isn't strict YAML with a string `name` and `description`. Every
-// tracked skill.md is checked, in any letter case and anywhere in the repo,
-// because the skills CLI finds those too: at the root and in agent folders
-// such as .claude/skills/. Claude Code's plugin loader tolerates loose
+// skill.md git does not ignore is checked, staged or not, in any letter case
+// and anywhere in the repo, because the skills CLI finds those too: at the
+// root and in agent folders such as .claude/skills/. Claude Code's plugin loader tolerates loose
 // frontmatter, but the skills CLI parses it strictly and silently skips a
 // skill that fails, so a bad header ships in the plugin while `npx skills add`
 // never offers it. Runs under Bun for its built-in YAML parser.
@@ -15,7 +15,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { repo } from "./plugins.mjs";
 
-/** Whether a tracked path is a skill file the skills CLI would pick up, in any letter case. */
+/** Whether a path is a skill file the skills CLI would pick up, in any letter case. */
 export const isSkillFile = (path) => /(^|\/)skill\.md$/i.test(path);
 
 /** The error for a skill file outside skills/<bundle>/skills/<name>/SKILL.md, or null. */
@@ -25,10 +25,19 @@ export function layoutError(path) {
     : `${path} is not at skills/<bundle>/skills/<name>/SKILL.md. Move its folder there and name the file SKILL.md.`;
 }
 
-function main() {
-  const skillFiles = execFileSync("git", ["ls-files"], { cwd: repo, encoding: "utf8" })
+/**
+ * The skill files in a checkout: tracked ones, and new ones not yet staged
+ * (a skill written a minute ago passed this check until `git add`, then
+ * failed in CI). Ignored files are left out.
+ */
+export function skillFilesIn(cwd) {
+  return execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard"], { cwd, encoding: "utf8" })
     .split("\n")
     .filter(isSkillFile);
+}
+
+function main() {
+  const skillFiles = skillFilesIn(repo);
 
   const errors = [];
 

@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, it } from "node:test";
 
-import { isSkillFile, layoutError } from "./check-skills.mjs";
+import { isSkillFile, layoutError, skillFilesIn } from "./check-skills.mjs";
 
 describe("skill layout", () => {
   it("accepts a skill at skills/<bundle>/skills/<name>/SKILL.md", () => {
@@ -25,5 +29,24 @@ describe("skill layout", () => {
 
   it("ignores files that only end like a skill file", () => {
     assert.equal(isSkillFile("docs/writing-a-skill.md"), false);
+  });
+});
+
+describe("which skill files are checked", () => {
+  it("lists a skill before it is staged, and leaves out one git ignores", (t) => {
+    const dir = mkdtempSync(join(tmpdir(), "check-skills-"));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const write = (path, text) => {
+      mkdirSync(join(dir, path, ".."), { recursive: true });
+      writeFileSync(join(dir, path), text);
+    };
+    execFileSync("git", ["init", "-q"], { cwd: dir });
+    write(".gitignore", "scratch/\n");
+    write("skills/a/skills/tracked/SKILL.md", "---\n---\n");
+    execFileSync("git", ["add", "."], { cwd: dir });
+    write("skills/a/new/SKILL.md", "---\n---\n");
+    write("scratch/copy/SKILL.md", "---\n---\n");
+
+    assert.deepEqual(skillFilesIn(dir).sort(), ["skills/a/new/SKILL.md", "skills/a/skills/tracked/SKILL.md"]);
   });
 });

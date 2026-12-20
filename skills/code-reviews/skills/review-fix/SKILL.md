@@ -83,8 +83,8 @@ the code under review.
    after its sites are fixed — that is `resolve-review`'s own step, not an extra.
 4. **Report to chat.** Lead with **blockers language, not GitHub-review language**
    (nothing is being published, so `request-changes`/`approve` means nothing here):
-   *"N blockers (critical/high) · M should-fix (medium) · R rule breaches (`low`/`nitpick`
-   with a cited rule) · K advisories · C classes — X
+   *"N blockers (critical/high) · M should-fix (medium) · R rule breaches (the `low`/`nitpick`
+   findings in `resolve-review`'s default fix set) · K advisories · C classes — X
    of them now fixed, the classes hardened or handed back."* Order matters: **unfixable blockers come first**, above the
    fixed-count — the fix phase can't do commit-level remediation (rebase, merge,
    revert) or deploy actions, and those hand-backs are often the only findings that
@@ -93,10 +93,10 @@ the code under review.
    changed per finding (with `file:line`), the rest of the **"over to you"** list,
    and `git diff --stat`, plus any changed file the baseline's gate pairing left
    uncovered (a hole, never a pass). **Call out the below-threshold leftovers
-   explicitly**: `resolve-review` fixes `conventions` findings that cite a written
-   rule at any severity, so a repo whose `REVIEW.md` caps craft findings at `low`
+   explicitly**: `resolve-review` fixes `conventions` findings that cite one of the
+   repo's own written rules at any severity, so a repo whose `REVIEW.md` caps craft findings at `low`
    (common, correct) still gets those fixed. What stays behind is the `low`/`nitpick`
-   findings no written rule backs — say "N findings below the fix threshold: file
+   findings none of those rules backs — say "N findings below the fix threshold: file
    them with `review-issues`, or re-run with threshold `low`" instead of letting
    them vanish silently. Do **not** commit
    unless the user asks.

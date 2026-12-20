@@ -15,7 +15,8 @@ Given a `review-pr` findings file (or findings passed in-session), it:
    product decision, never auto-applied), and *advisory* (`intent` disclosure, most
    `preflight` deploy steps), then orders the fixable set by severity and groups by
    file. The default set is every verified finding at `medium` and above, plus
-   `conventions` findings that cite a written rule at any severity: a repo that
+   `conventions` findings that cite one of the repo's own written rules (a file in
+   the repo, not a sibling precedent or a named smell) at any severity: a repo that
    caps craft findings at `low` still gets breaches of its own rules fixed. A grouped finding's `locations` list means one finding, N sites — each
    site's `note` is its specific remedy.
 2. **Applies** — one minimal, scoped edit per finding, matching the repo's

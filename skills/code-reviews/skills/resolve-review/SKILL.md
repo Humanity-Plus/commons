@@ -224,8 +224,8 @@ For each task, smallest blast radius first:
    After the sites are fixed, follow `fix-the-class` steps 2 to 4 for that
    class — read `<fix-the-class-skill-dir>/SKILL.md`, the skill installed
    beside this one (resolved like `<review-pr-skill-dir>`). When it is not
-   installed (a single-skill install), the class stays unhardened: mark the row `partial:
-   fix-the-class not installed` and name the install command
+   installed (a single-skill install), the class stays unhardened: mark the
+   row `partial: fix-the-class not installed` and name the install command
    (`npx skills add Humanity-Plus/commons --skill fix-the-class`). Harden **at
    the guard levels only** — types, a check whose error names the fix, or a
    test — as its own discrete change, and prove the guard red on the instance

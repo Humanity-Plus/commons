@@ -9,9 +9,9 @@ description: >
   where it is. Each rule that moved is proven with one planted violation: a
   guard must fail on it, a rule that stays prose must be caught by the
   conventions lens twice. A script reads the ledger and the old prose is
-  deleted only when it passes. Run it when reviews keep marking the same rule
-  as resting on prose, or when more than ten rules do. Rewrites the repo's
-  agent instructions, so run it only when the user asks for it.
+  deleted only when it passes. Suggest it when reviews keep marking the same
+  rule as resting on prose, or when more than ten rules do. Rewrites the
+  repo's agent instructions, so run it only when the user asks for it.
 ---
 
 # Harden rules

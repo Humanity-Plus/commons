@@ -5,7 +5,7 @@ your memory of it.
 
 | Skill | What it does |
 |---|---|
-| [catch-up](skills/catch-up/SKILL.md) | Run it in a thread you no longer remember. It rebuilds the goal, the decisions that still matter, and who is waiting on whom from the transcript; re-checks every claim the thread made against live git and GitHub state; closes out finished work (stops leftover processes, closes superseded PRs, removes the worktree, settles the thread); and opens its report with one sentence you can read in about 15 seconds: the verdict and the next step. |
+| [catch-up](skills/catch-up/SKILL.md) | Run it in a thread you no longer remember. It rebuilds the goal, the decisions that still matter, and who is waiting on whom from the transcript; re-checks every claim the thread made against live git and GitHub state; closes out finished work (stops leftover processes, closes superseded PRs, removes the worktree, settles the thread); and reports back: a short receipt when it settled the thread, otherwise a report that opens with one sentence you can read in about 15 seconds, the verdict and the next step. |
 
 Built for coding agents that run `git` and `gh` in your local checkout. The
 skill names no host's tools: where your host can read a thread's full history,
@@ -40,10 +40,10 @@ None beyond `gh auth login`. Say "catch me up" in a thread you've come back to.
   worktree, `ps` to check the processes the thread started, and `gh` to read
   the thread's pull requests and issues.
 - **Changes it makes without asking**, and only to what the thread itself
-  started and you own: it stops the thread's leftover processes by their
-  recorded PID, unless you asked to keep them running, and the PR watches and
-  tasks your agent host keeps for it; when the work is done,
-  it closes your own PRs and issues that other work made redundant, removes
+  started and you own: it stops the thread's leftover processes (by their
+  recorded PID) and the PR watches and tasks your agent host keeps for it,
+  unless you asked to keep them running; when the work is done, it closes
+  your own PRs and issues that other work made redundant, removes
   the thread's worktree if it holds nothing uncommitted, unpushed, or
   gitignored beyond dependency and build output, deletes the merged local
   branch, and settles the thread. It never merges, rebases, pushes, discards

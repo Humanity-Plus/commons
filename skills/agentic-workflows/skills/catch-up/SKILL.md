@@ -6,8 +6,8 @@ description: >
   about", "remind me what we're doing here". Rebuilds the thread's goal, the
   decisions that shape what's left, and who is waiting on whom; checks every
   claim the thread made against live state; does the follow-ups that need no
-  judgment, such as closing out finished work and settling the thread; ends
-  with one next step.
+  judgment, such as closing out finished work and settling the thread; opens
+  its report with the verdict and one next step.
 ---
 
 # Catch up
@@ -26,8 +26,12 @@ The transcript is the primary source. Read it for:
   later turn of theirs that changed it; that later turn wins. Only turns the
   user wrote count. A message the agent wrote in the user's name, such as a
   handoff's continuation prompt, is the agent restating the plan, and it can
-  drop steps. When the agent narrowed or skipped part of the ask on its own,
-  the ask still stands, and the report names what was left out.
+  drop steps. You can tell one by its shape: it summarises earlier work and
+  lists what to do next, often naming the thread it came from. The user's
+  ask is then in that earlier thread: read its history if the host can,
+  otherwise say the original ask is unavailable. When the agent narrowed or
+  skipped part of the ask on its own, the ask still stands, and the report
+  names what was left out.
 - **Decisions that shape what's left.** Choices the user made or approved,
   and approaches that were tried and dropped, with the reason for each. Skip
   decisions that no longer affect anything.
@@ -42,8 +46,8 @@ The transcript is the primary source. Read it for:
   number, branch name, PID. Files it wrote outside the repo, with their
   path; flag any that is the only record of the work.
 - **What it changed that it doesn't own.** Commits on, or resets of,
-  another session's branch; files changed in a shared checkout. Report one
-  only if something was lost.
+  another session's branch; files changed in a shared checkout. Step 2
+  checks whether anything was lost.
 
 Read the conversation first, and open tool output only to answer a specific
 question: what started a process, what touched work the thread doesn't own,
@@ -70,16 +74,26 @@ each one again before repeating it.
   touch the same files or issue. When the ask covered many items, check the
   ones the thread left alone, a sample if there are many, and say how many
   you checked.
-- **Processes the thread started.** Check each one by its recorded PID and
-  command line, never by port or process name.
+- **Processes, watches, and tasks the thread started.** Check each process
+  by its recorded PID and command line, never by port or process name, and
+  each watch or task through the host.
+- **Work it changed that it doesn't own.** For a reset or rewrite of another
+  session's branch, take the tip it replaced from the transcript or the
+  branch's reflog (`git reflog show <branch>`). If
+  `git branch -a --contains <old tip>` prints nothing, those commits are on
+  no branch: they were lost. For a file it changed in a shared checkout,
+  check whether the change it overwrote survives anywhere.
 
-Then call it: the work is **done** when the latest ask landed in full and
+Then call it: the work is **done** when the latest ask landed in full,
 nothing from step 1 still waits on the user, such as a question they never
-answered. In full means every PR it needed merged (or the default branch no
-longer has the problem), every step it named actually ran (a review, a
-deploy), and any part the thread didn't do was dropped by the user or is
-tracked somewhere. The thread's closing summary is a claim like any other:
-check it against the work.
+answered, and nothing the thread touched is at risk. In full means every PR
+it needed merged (or the default branch no longer has the problem), every
+step it named actually ran (a review, a deploy), and any part the thread
+didn't do was dropped by the user or is tracked in an issue or task the
+report links. An item you didn't check is not done. At risk means a file
+outside the repo that is the only record of the work, or work of others
+that the thread lost. The thread's closing summary is a claim like any
+other: check it against the work.
 Otherwise it is **open**. Call it done only on clear evidence. A borderline
 case stays open, and the report names the doubt.
 
@@ -91,12 +105,13 @@ everything else becomes the next step.
 
 Always:
 
-- **Stop processes the thread started and left running.** A dev server or
-  watcher from a stale thread is orphaned; the next step can start a fresh
-  one. Stop each by its PID, and only when its command line is still the one
-  the thread recorded. Stop the host's watches and tasks for the thread
-  through the host. A process the user asked to keep running stays up:
-  report its PID and port instead.
+- **Stop processes, watches, and tasks the thread started and left
+  running.** A dev server, a PR watch, or a scheduled task from a stale
+  thread is orphaned; the next step can start a fresh one. Stop each
+  process by its PID, and only when its command line is still the one the
+  thread recorded; stop each watch or task through the host. One the user
+  asked to keep running stays up, and so does one the host can't stop:
+  report its handle instead (PID and port for a process).
 
 When the work is done, also:
 
@@ -118,22 +133,25 @@ When the work is done, also:
     After a squash merge the remote branch is often deleted, so that second
     case is the common one.
 
-  Then run both steps as one command from the main checkout, and make it
-  the last shell command of the run, since the session may be standing in
-  the worktree it removes:
+  Before removing anything, read the branch from the worktree itself:
+  `git -C <path> symbolic-ref -q --short HEAD`. If that prints nothing, the
+  worktree is detached; use the branch the thread worked on from step 1.
+  If there is none, or `git show-ref --verify -q refs/heads/<branch>` fails,
+  there is no branch to delete: leave out the `git branch` step, which would
+  fail after the worktree is removed and hold up settling. Then run both
+  steps as one command from the main checkout, and make it the last shell
+  command of the run, since the session may be standing in the worktree it
+  removes:
   `cd <main checkout> && git worktree remove <path> && git branch -d <branch>`.
-  Take the branch from `git -C <path> symbolic-ref -q --short HEAD`, not
-  from the host's record of the thread. If that prints nothing (a detached
-  worktree) or the branch is already gone, drop the `git branch` step: it
-  would fail and hold up settling. Use `-D` in place of `-d` only when the
-  local tip is the merged PR's `headRefOid`: `-d` refuses a squash-merged
-  branch once its remote branch is gone. Anything that fails a check stays in place, and the report says
+  Use `-D` in place of `-d` only when the local tip is the merged PR's
+  `headRefOid`: `-d` refuses a squash-merged branch once its remote branch
+  is gone. Anything that fails a check stays in place, and the report says
   what's in it.
 - **Settle the thread, last.** If the host can mark a thread done (settle,
   archive, resolve), do it as the final action, and only after every
   follow-up above succeeded. A settled thread tells the user the work is
   finished, so it must never be settled with anything left behind: a
-  worktree, branch, or process left in place keeps it open.
+  worktree, branch, process, watch, or task left in place keeps it open.
 
 Never, as a follow-up: merge, rebase, push, force anything (beyond the
 `git branch -D` case above), discard uncommitted work, or close, comment on,
@@ -143,24 +161,27 @@ approve.
 ## 4. Report
 
 When the thread was settled, a short receipt is the whole report: what the
-work was, where it landed (link), and what the follow-ups cleaned up.
+work was, where it landed (link), what the follow-ups cleaned up, and the
+issue or task that tracks any part left undone.
 
-Otherwise open with one sentence that gives the verdict and the next step;
-that sentence is the 15-second read. Below it, in plain English with no
-commit logs and no play-by-play, and under about 120 words:
+Otherwise open with one sentence that gives the verdict and the next step:
+one concrete action, or one decision with your recommendation first. That
+sentence is the 15-second read. Below it, in plain English with no commit
+logs and no play-by-play, and under about 120 words:
 
 - **What this is:** one or two sentences on the problem and why it mattered.
 - **Decided so far:** up to three decisions that constrain what's left, each
   with its reason. Leave the line out if there are none.
 - **Where it stands:** the branch and PR link, what's built, live CI and
-  review state, uncommitted work, processes still running (PID and port),
-  and how far the default branch has moved.
+  review state, uncommitted work, processes, watches, and tasks still
+  running (PID and port for a process), and how far the default branch has
+  moved. When step 2 found anything at risk, name it here: the path of a
+  file that is the only record of the work, or the other session's work
+  that was lost.
 - **Cleaned up:** the follow-ups done in step 3. Leave the line out if there
   were none.
 - **Waiting on:** you (quote the unanswered question, or name the decision
   nobody asked you for, such as scope the thread left undone), me, or
   something outside the thread.
-- **Next step:** one concrete action, or one decision with your
-  recommendation first.
 
 Then stop and wait for the user.

@@ -1,16 +1,15 @@
 ---
 name: fix-the-class
 description: >
-  Invoke as /fix-the-class after the user corrects an agent for a mistake
-  the repo has seen before ("again", "I keep telling agents", "make this
-  impossible", "harden the repo"), or for a standing hardening pass over a
+  Use after the user corrects an agent for a mistake the repo has seen
+  before ("again", "I keep telling agents", "make this impossible",
+  "harden the repo"), or for a standing hardening pass over a
   repo's recurring agent mistakes. Finds the mistake classes from the repo's
   own evidence, then makes each one impossible at the highest level that
   works — architecture, types, a check whose error names the fix, a test —
   with prose rules last. `resolve-review` follows the same procedure for a
-  review finding marked as a class. Restructures the repo, so explicit
-  invocation only.
-disable-model-invocation: true
+  review finding marked as a class. Restructures the repo, so start a
+  hardening pass only when the user asks for one.
 ---
 
 # Fix the class

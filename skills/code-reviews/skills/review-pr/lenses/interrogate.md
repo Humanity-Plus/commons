@@ -52,12 +52,40 @@ oversized, unicode, negative, zero, exactly-at-the-limit, one past it, the wrong
 type that the language lets through. Walk every input the diff touches and
 every boundary it compares against.
 
+Shapes that recur, each found in real repos:
+
+- **Non-finite and out-of-range numbers**: `NaN` fails every comparison, so
+  `value > max` lets it through; a negative page size walks under a cap.
+- **Duplicates and disorder**: the same id twice, intervals that overlap or
+  arrive unsorted, where the code assumes unique or sorted.
+- **A spelling the guard doesn't normalise**: padded, in another case, blank
+  once trimmed, a URL with userinfo. The guard compares before the
+  normalisation later code applies.
+- **Names the language already owns**: a key called `toString`, `constructor`
+  or `__proto__` where a plain object serves as a map.
+- **Input the parser never expected**: valid syntax of the wrong top-level
+  type, cut off halfway, nested thousands deep.
+- **Its own output handed back**: a cursor or token the code issued must be
+  accepted on the next call; a tampered or oversized one must be refused with
+  the code's own error.
+
 ### Focus B — state and time
 
 Call it twice. Call it out of order. Interrupt it halfway. Make the dependency
 it calls fail once, then succeed. Run two of it at once. Move the clock across
 the boundary it checks. Partial failure, retries, idempotency, ordering,
 concurrency, timeouts, and anything that persists between calls.
+
+Shapes that recur, each found in real repos:
+
+- **Dates away from the host**: a user in another zone than the server, a day
+  with no midnight or with 23 or 25 hours, an invalid date that still tests
+  as truthy.
+- **A check after its effect**: the write, send or charge happens before the
+  validation that refuses the input, or a failure halfway leaves what it
+  wrote.
+- **The same call again**: twice at once, where the guard reads state the
+  first call has not committed.
 
 ### Focus C — environment and integration
 

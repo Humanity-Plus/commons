@@ -101,7 +101,8 @@ you every skill twice.
   and commit that are yours, installs dependencies from the lockfile in a
   scratch worktree, runs the repo's tests and tests it writes there, and may
   edit code in that copy to see a guard's test fail, to try to break the
-  invariants it found; anywhere else it only reads.
+  invariants it found and to feed its functions the inputs they mishandle;
+  anywhere else it only reads.
 - **To GitHub, through your `gh` login:** the review and its comments
   (`publish-review`, after a dry run you confirm); review-debt issues, plus their
   label if the repo doesn't have it yet (`review-issues`); closing the review-debt

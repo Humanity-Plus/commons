@@ -317,14 +317,17 @@ test("an unenforced invariant means the same in the map, the lens, the report an
 // the adversaries look for the same shapes in one change. The list has two
 // copies because an adversary is handed its brief alone, so a shape added to
 // one and not the other is a class only half the toolkit hunts.
-test("every input shape map-primitives sweeps for is in the adversary brief", () => {
-  const step = read("map-primitives/SKILL.md").split(/^## Step 2c\b.*$/m)[1]?.split(/^## /m)[0] ?? "";
-  const shapes = [...step.matchAll(/^\d+\. \*\*(.+?)\*\*:/gm)].map((match) => match[1]);
-  expect(shapes.length).toBeGreaterThanOrEqual(9);
-  const brief = read("review-pr/lenses/interrogate.md");
-  for (const shape of shapes) {
-    expect(brief, shape).toContain(`**${shape}**:`);
-  }
+test("map-primitives and the adversary brief name the same input shapes", () => {
+  const section = (path: string, heading: RegExp) => read(path).split(heading)[1]?.split(/^## /m)[0] ?? "";
+  const names = (text: string, item: RegExp) => [...text.matchAll(item)].map((match) => flat(match[1]));
+  const step = section("map-primitives/SKILL.md", /^## Step 2c\b.*$/m);
+  const swept = names(step, /^\d+\. \*\*([^*]+)\*\*:/gm);
+  // A numbered item written another way (no bold name, no colon) would leave
+  // the comparison without failing it.
+  expect(swept.length, "every numbered item in Step 2c opens with **name**:").toBe(step.match(/^\d+\. /gm)?.length ?? 0);
+  expect(swept.length).toBeGreaterThan(0);
+  const briefed = names(section("review-pr/lenses/interrogate.md", /^## The brief$/m), /^- \*\*([^*]+)\*\*:/gm);
+  expect(briefed.sort()).toEqual([...swept].sort());
 });
 
 test("the primitives lens classifies a new writer and a deleted guard, and lists a broken invariant once", () => {

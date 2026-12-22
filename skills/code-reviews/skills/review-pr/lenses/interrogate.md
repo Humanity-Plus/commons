@@ -68,8 +68,8 @@ Shapes that recur, each found in real repos:
   type, cut off halfway, nested thousands deep.
 - **Its own output handed back**: a cursor or token the code issued must be
   accepted by the call it is documented to feed, the same function or
-  another, and must not be longer than that call accepts; a tampered one must
-  be refused with the code's own error.
+  another, and must not be longer than that call accepts. Also a tampered
+  one, which the code should refuse with its own error.
 
 ### Focus B — state and time
 

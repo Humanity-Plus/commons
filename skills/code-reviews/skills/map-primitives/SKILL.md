@@ -12,11 +12,9 @@ description: >
   yet → inventory, drift report, write the map + AGENTS.md rule) and refresh
   (map exists → verify it against code, update it, report new drift). Both
   modes also mine each primitive's invariants, the implicit ones included, try
-  to break them through the real entry points, and record what enforces each
-  one — or that nothing does — and feed the functions that take outside input
-  the values they mishandle (non-finite numbers, clock changes, their own
-  cursors handed back). Documents honestly ("Known loose ends") rather than
-  silently fixing; consolidation lands as separate follow-ups.
+  to break them through the real entry points, record what enforces each one,
+  and feed the functions that take outside input the values they mishandle.
+  Documents honestly ("Known loose ends") rather than silently fixing.
 ---
 
 # Map primitives
@@ -207,10 +205,11 @@ allows. Four outcomes:
 - **Reached** — the violating state exists after the calls. This is not an
   invariant, it is a **defect**. The failing test is the counterexample: copy
   its full text, the command and the failing lines into your notes for Step 5
-  the moment it goes red, because the worktree does not outlive this step.
+  the moment it goes red, because the worktree is removed before the report.
 - **Reached on an assumed input** — the entry point reads from an outside
-  service the test fakes, and the state is reached only for something the
-  fake sends or does (an answer that never arrives counts). Report it as a
+  service the test fakes, or runs on the emulator the tests use, and the state
+  is reached only for something the fake sends or does (an answer that never
+  arrives counts). Report it as a
   defect that is unconfirmed live, and name the input: whether the real
   service ever behaves that way is the open question.
 - **Rejected** — every attempt is refused or normalised away. Look at what
@@ -268,8 +267,8 @@ that: no state is broken until the function is handed the value. (Field: a
 whole-repo hunt for broken invariants in one product reported some thirty
 defects, and about half were single functions mishandling part of their
 input. Run blind on four areas of that repo, at the commit before the fixes,
-this step reached eight of the thirteen later fixed there and two more,
-sweeping 16 of the 49 functions it listed.)
+this step reached seven of the twelve later fixed there and two that were
+not, sweeping 16 of the 49 functions it listed.)
 
 **Which functions.** Start at each mapped primitive's entry points (Step 2b's
 definition) and follow each value that comes from outside inward: the caller's
@@ -359,8 +358,11 @@ fault, such as a stored value that disagrees with its recount. Count it once,
 as a broken invariant of its primitive (Step 2b).
 
 **Run it as Step 2b runs its attempts**: under the same rule for where you may
-execute, in the same scratch worktree, with the repo's own test command. Where
-you may not execute, skip this step, the listing included, and say so. Judge a function where callers
+execute, in the same scratch worktree (make it and install as Step 2b says if
+no attempt needed one), with the repo's own test command. Give every run a
+time limit: a function that never returns is a finding, and a test left
+hanging is a process you must stop. Where you may not execute, skip this
+step, the listing included, and say so. Judge a function where callers
 reach it: one reached only through an entry point is judged at that entry
 point, so an exception the entry point turns into its own refusal is no
 defect, and an input no caller can deliver is no defect either. Say in the
@@ -383,7 +385,7 @@ callers rely on that the map does not list (a maximum, an accepted range,
 "this cursor is opaque"), add it to that primitive's `invariants` and classify
 it with Step 2b's table.
 
-Remove the scratch worktree when both steps are done:
+If you made a scratch worktree, remove it when both steps are done:
 `git worktree remove --force <scratch>`, whatever happened in it, and say in
 the report that you did.
 
@@ -505,7 +507,8 @@ Deliver to the user, in this order:
    each with the entry points driven, the state or result reached, and the
    counterexample test in full. These are defects that exist today; they lead.
    One reached on an assumed input says which input, and that the real service
-   was not asked.
+   was not asked. A mishandled input says who can deliver it: the product's
+   own clients, or only a caller of the API.
 2. The drift findings, severity-ranked, each with its declaration sites.
 3. **The invariant ledger**: how many are held by a type, a test, a runtime
    check, and by nothing; which were argued without an attempt and why. Then
@@ -515,7 +518,8 @@ Deliver to the user, in this order:
 5. Proposed follow-ups (one per defect, one per consolidation, one per
    unenforced invariant worth a guard; smallest first) — file them as
    issues/task chips per the repo's workflow; recommend which to do first
-   (usually: the broken invariants, then the surface-disagreement bugs).
+   (usually: the broken invariants and mishandled inputs, then the
+   surface-disagreement bugs).
 6. The PR with the doc + instructions rule (docs-only, safe to merge ahead of
    any consolidation).
 

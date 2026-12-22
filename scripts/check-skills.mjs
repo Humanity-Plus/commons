@@ -1,8 +1,9 @@
 #!/usr/bin/env bun
 // Fails when a skill file sits outside skills/<bundle>/skills/<name>/SKILL.md,
 // the one path both install lanes and the Website workflow read, or when its
-// frontmatter isn't strict YAML with a string `name` and `description`. Every
-// skill.md git does not ignore is checked, staged or not, in any letter case
+// frontmatter isn't strict YAML with a string `name` and a `description` of at
+// most 1,024 characters, the Agent Skills format's limit. Every skill.md git
+// does not ignore is checked, staged or not, in any letter case
 // and anywhere in the repo, because the skills CLI finds those too: at the
 // root and in agent folders such as .claude/skills/. Claude Code's plugin loader tolerates loose
 // frontmatter, but the skills CLI parses it strictly and silently skips a
@@ -23,6 +24,16 @@ export function layoutError(path) {
   return /^skills\/[^/]+\/skills\/[^/]+\/SKILL\.md$/.test(path)
     ? null
     : `${path} is not at skills/<bundle>/skills/<name>/SKILL.md. Move its folder there and name the file SKILL.md.`;
+}
+
+/** From agentskills.io/specification: a client that enforces it cuts a longer description or refuses the skill. */
+export const MAX_DESCRIPTION_LENGTH = 1024;
+
+/** The error for a description over the Agent Skills format's limit, or null. */
+export function descriptionLengthError(path, description) {
+  return description.length <= MAX_DESCRIPTION_LENGTH
+    ? null
+    : `${path} description is ${description.length} characters; the Agent Skills format allows ${MAX_DESCRIPTION_LENGTH}. Shorten it, and move the detail into the skill's body.`;
 }
 
 /**
@@ -63,6 +74,8 @@ function main() {
         errors.push(`${path} frontmatter needs a non-empty string \`${field}\`.`);
       }
     }
+    const tooLong = typeof data?.description === "string" ? descriptionLengthError(path, data.description) : null;
+    if (tooLong) errors.push(tooLong);
   }
 
   if (errors.length > 0) {

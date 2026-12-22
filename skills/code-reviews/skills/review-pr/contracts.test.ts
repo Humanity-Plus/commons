@@ -313,6 +313,23 @@ test("an unenforced invariant means the same in the map, the lens, the report an
   expect(flat(read("review-pr/SKILL.md"))).toContain("none of them is in a primitive's `sources`");
 });
 
+// map-primitives sweeps a whole repo for the input shapes functions mishandle;
+// the adversaries look for the same shapes in one change. The list has two
+// copies because an adversary is handed its brief alone, so a shape added to
+// one and not the other is a class only half the toolkit hunts.
+test("map-primitives and the adversary brief name the same input shapes", () => {
+  const section = (path: string, heading: RegExp) => read(path).split(heading)[1]?.split(/^## /m)[0] ?? "";
+  const names = (text: string, item: RegExp) => [...text.matchAll(item)].map((match) => flat(match[1]));
+  const step = section("map-primitives/SKILL.md", /^## Step 2c\b.*$/m);
+  const swept = names(step, /^\d+\. \*\*([^*]+)\*\*:/gm);
+  // A numbered item written another way (no bold name, no colon) would leave
+  // the comparison without failing it.
+  expect(swept.length, "every numbered item in Step 2c opens with **name**:").toBe(step.match(/^\d+\. /gm)?.length ?? 0);
+  expect(swept.length).toBeGreaterThan(0);
+  const briefed = names(section("review-pr/lenses/interrogate.md", /^## The brief$/m), /^- \*\*([^*]+)\*\*:/gm);
+  expect(briefed.sort()).toEqual([...swept].sort());
+});
+
 test("the primitives lens classifies a new writer and a deleted guard, and lists a broken invariant once", () => {
   const lens = flat(read("review-pr/lenses/primitives.md"));
   // Each sentence closes a choice a live run of the lens had to make on its own.

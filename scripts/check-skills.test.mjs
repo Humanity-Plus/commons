@@ -5,7 +5,19 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 
-import { isSkillFile, layoutError, skillFilesIn } from "./check-skills.mjs";
+import { descriptionLengthError, isSkillFile, layoutError, MAX_DESCRIPTION_LENGTH, skillFilesIn } from "./check-skills.mjs";
+
+describe("description length", () => {
+  const path = "skills/a/skills/probe/SKILL.md";
+
+  it("accepts a description at the format's limit", () => {
+    assert.equal(descriptionLengthError(path, "x".repeat(MAX_DESCRIPTION_LENGTH)), null);
+  });
+
+  it("rejects one character more, and says how long it is", () => {
+    assert.match(descriptionLengthError(path, "x".repeat(MAX_DESCRIPTION_LENGTH + 1)), /is 1025 characters; the Agent Skills format allows 1024/);
+  });
+});
 
 describe("skill layout", () => {
   it("accepts a skill at skills/<bundle>/skills/<name>/SKILL.md", () => {

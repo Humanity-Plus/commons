@@ -1,7 +1,7 @@
 {
   "name": "hp-agentic-workflows",
   "description": "Skills for working with coding agents across threads: catch-up rebuilds a stale thread's context from its transcript and live state, closes out finished work, and names the one next step.",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "author": {
     "name": "Humanity Plus",
     "url": "https://humanityplus.solutions"

@@ -266,24 +266,38 @@ Step 2b asks whether a primitive's state can go wrong. This step asks whether
 a **function** goes wrong on part of the input it accepts. Step 2b cannot see
 that: no state is broken until the function is handed the value. (Field: a
 whole-repo hunt for broken invariants in one product reported some thirty
-defects, each with a regression test. About half were not state invariants.
-They were single functions that mishandled part of their input.)
+defects, and about half were single functions mishandling part of their
+input. Run blind on four areas of that repo, at the commit before the fixes,
+this step reached eight of the thirteen later fixed there and two more,
+sweeping 16 of the 49 functions it listed.)
 
 **Which functions.** Start at each mapped primitive's entry points (Step 2b's
-definition) and follow what comes from outside inward: the caller's arguments,
-headers and URLs, an outside service's answer, the clock and the time zone.
-Stop where something narrows the value, such as a validator that refuses it or
-a type the compiler checks. Every function the raw value passes through on the
-way is a candidate: a parser, a normaliser, date or range arithmetic, a cursor
-or token codec, a limit or page size, a guard. List them first, with
-`file:line`, then order them by what a wrong answer costs: access and money,
-then lost or corrupted data, then a crash or a hang. In refresh mode sweep the
-candidates that changed since the commit that last touched the map; sweep
-them all again only when asked.
+definition) and follow each value that comes from outside inward: the caller's
+arguments, headers and URLs, an outside service's answer, the clock and the
+time zone. Stop following a value where something restricts it to values
+someone chose: an enum, an integer from 1 to 50, an object parsed against a
+schema. A check on the type alone restricts nothing: `NaN` is a number and
+`""` is a string. Every function a value passes through unrestricted is a
+candidate: a parser, a normaliser, date or range arithmetic, a cursor or token
+codec, a limit or page size, a guard. List them from their signatures, with
+`file:line`; read a body when you sweep it. Then read the names of the tests
+that cover each one, and skip a shape the repo's tests already feed that
+function; the test's name is enough to say so.
 
-**What to feed them.** For each candidate pick the shapes below that fit its
-parameters, and stop at about five inputs a function. All of them were found
-in real repos.
+**Sweep in two passes**, each in order of what a wrong answer costs: access
+and money, then lost or corrupted data, then a crash or a hang. First give
+each candidate one input, the shape most likely to break it, to as many
+candidates as you can afford: a function that fails on its first input is the
+cheapest defect to find, even where a wrong answer from it costs little. Then
+go back with the other shapes that fit, to about five inputs a function in
+all. An input is one call, or one sequence of calls where the function keeps
+state; a call that feeds several candidates counts for each. A candidate that
+got at least one input is swept; name in the report the ones that got none.
+In refresh mode the candidates whose code, or a check in front of them,
+changed since the commit that last touched either map file come first in each
+pass.
+
+**What to feed them.** All of these were found in real repos.
 
 1. **Non-finite and out-of-range numbers**: `NaN`, `Infinity`, a negative, zero,
    a fraction where a count is expected, one past the stated maximum. `NaN`
@@ -293,17 +307,24 @@ in real repos.
    overlap or arrive unsorted, where the code assumes unique or sorted.
 3. **A spelling the guard doesn't normalise**: padded with spaces, in another
    case, blank once trimmed, a URL with userinfo, the same value encoded
-   another way. The guard compares before the normalisation later code applies.
+   another way. The guard compares before the normalisation later code
+   applies. Also the value left out, `null` or empty, where the guard runs
+   only when it is present.
 4. **Names the language already owns**: a key called `toString`, `constructor`
    or `__proto__` where a plain object serves as a map.
 5. **Dates away from the host**: a user in another zone than the server, a day
-   with no midnight or with 23 or 25 hours (a clock change), a week or year
-   boundary, an invalid date that still tests as truthy.
+   with no midnight (clocks go forward at 00:00 in `America/Santiago` and
+   `Africa/Cairo`; a zone whose clocks change at 02:00 has a midnight every
+   day and shows nothing), a day of 23 or 25 hours, a week or year boundary, a
+   zone name that is not one, an invalid date that still tests as truthy, and
+   a host outside UTC where the code reads local time (`new Date(y, m, d)`,
+   `getDay()`).
 6. **Input the parser never expected**: valid syntax of the wrong top-level
    type, cut off halfway, nested thousands deep, far larger than usual.
 7. **Its own output handed back**: a cursor, token or id the code issued must
-   be accepted on the next call, at every page; a tampered or oversized one
-   must be refused with the code's own error.
+   be accepted by the call it is documented to feed, the same function or
+   another, at every page, and must not be longer than that call accepts; a
+   tampered one must be refused with the code's own error.
 8. **A check after its effect**: the write, send or charge happens before the
    validation that refuses the input, or a failure halfway leaves what it
    wrote: a queue that never drains again, a counter that never resets.
@@ -313,34 +334,54 @@ in real repos.
 **What counts as broken.** There is no spec to compare against, so a result
 that only surprises you is not a defect. One of these is:
 
-- It throws something other than its own refusal (a crash, an unhandled
-  rejection, a stack overflow), or it does not return.
-- A value its guard exists to refuse gets through in another spelling.
+- It throws something other than its own refusal, or it does not return. Its
+  own refusal is an error the code raises on purpose for that input; a
+  `RangeError` from the runtime, a failed property read or a stack overflow is
+  not. A guard its sibling functions run on the same argument and this one
+  lacks is evidence the crash is a defect.
+- A value its guard exists to refuse gets through, in another spelling or
+  because the guard was skipped.
 - It passes a limit it states.
-- A round trip does not return what went in.
-- Two answers that must agree do not: a stored value and its recount, the
-  pages of a list and the whole list (every row once).
+- A round trip fails: what the code issued is refused where it is documented
+  to go, or does not come back as it went in.
+- Two answers that must agree do not: the pages of a list and the whole list
+  (every row once), two functions documented to compute the same thing.
+- It answers for an input it cannot have understood: a result computed from
+  `NaN`, an invalid date or an unknown zone, returned as if it were real.
 - The result contradicts the function's own name, doc comment or tests.
 
-Where none applies and the behaviour still looks wrong, put it in the report
-as a question for the owner.
+A behaviour one of the repo's tests asserts is decided, not broken. Put it,
+and anything else that looks wrong and meets none of these, in the report as a
+question for the owner. A test that only passes through the behaviour, as
+setup, decides nothing: report the defect and name that test. What you find
+may be a broken state that takes several calls to reach, with no one input at
+fault, such as a stored value that disagrees with its recount. Count it once,
+as a broken invariant of its primitive (Step 2b).
 
 **Run it as Step 2b runs its attempts**: under the same rule for where you may
 execute, in the same scratch worktree, with the repo's own test command. Where
-you may not execute, skip this step and say so. Call the function the way its
-callers do. For an inner function, drive it through an entry point when the
-violating input can get there, and say so when it cannot: an input no caller
-can deliver is not a defect. If the repo already uses a property-testing
-library, use it for shapes 1, 2 and 6; do not add one.
+you may not execute, skip this step, the listing included, and say so. Judge a function where callers
+reach it: one reached only through an entry point is judged at that entry
+point, so an exception the entry point turns into its own refusal is no
+defect, and an input no caller can deliver is no defect either. Say in the
+report who can deliver the input: the product's own clients, or only a caller
+of the API. If the repo's tests already generate inputs, with a
+property-testing library or their own generator, use that for shapes 1, 2 and
+6; do not add a library. Where the test setup pins something an input needs,
+such as the host's own time zone, that input is not drivable: say so, and feed
+the rest of the shape.
 
 Outcomes use Step 2b's words. **Reached** is a defect, and the failing test is
 the counterexample: copy its text, the command and the failing lines into your
 notes at once. **Reached on an assumed input** is one that needs something a
-faked service sends. **Not drivable** stays a candidate, with what blocked it.
-A function that refuses or handles every input you fed it needs no entry in
-the map. When the sweep shows a rule callers rely on that the map does not
-list (a maximum, an accepted range, "this cursor is opaque"), add it to that
-primitive's `invariants` and classify it with Step 2b's table.
+fake does, whether a faked service or the emulator the tests run on, such as
+its scheduler: name what the real one would have to do. **Not drivable** is
+named in the report with what blocked it. A function that refuses or handles
+every input you fed it is counted in the report and needs no entry in the
+map. When the sweep shows a rule
+callers rely on that the map does not list (a maximum, an accepted range,
+"this cursor is opaque"), add it to that primitive's `invariants` and classify
+it with Step 2b's table.
 
 Remove the scratch worktree when both steps are done:
 `git worktree remove --force <scratch>`, whatever happened in it, and say in
@@ -468,8 +509,8 @@ Deliver to the user, in this order:
 2. The drift findings, severity-ranked, each with its declaration sites.
 3. **The invariant ledger**: how many are held by a type, a test, a runtime
    check, and by nothing; which were argued without an attempt and why. Then
-   Step 2c's count: the functions swept, the ones listed and not swept, and
-   the questions for the owner.
+   Step 2c's count: the functions swept, the ones listed and not swept, the
+   shapes that were not drivable, and the questions for the owner.
 4. What the map documents as loose ends vs. what's clean.
 5. Proposed follow-ups (one per defect, one per consolidation, one per
    unenforced invariant worth a guard; smallest first) — file them as

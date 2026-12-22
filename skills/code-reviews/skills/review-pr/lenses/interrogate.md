@@ -60,14 +60,16 @@ Shapes that recur, each found in real repos:
   arrive unsorted, where the code assumes unique or sorted.
 - **A spelling the guard doesn't normalise**: padded, in another case, blank
   once trimmed, a URL with userinfo. The guard compares before the
-  normalisation later code applies.
+  normalisation later code applies. Also the value left out, `null` or empty,
+  where the guard runs only when it is present.
 - **Names the language already owns**: a key called `toString`, `constructor`
   or `__proto__` where a plain object serves as a map.
 - **Input the parser never expected**: valid syntax of the wrong top-level
   type, cut off halfway, nested thousands deep.
 - **Its own output handed back**: a cursor or token the code issued must be
-  accepted on the next call; a tampered or oversized one must be refused with
-  the code's own error.
+  accepted by the call it is documented to feed, the same function or
+  another, and must not be longer than that call accepts; a tampered one must
+  be refused with the code's own error.
 
 ### Focus B — state and time
 
@@ -79,8 +81,10 @@ concurrency, timeouts, and anything that persists between calls.
 Shapes that recur, each found in real repos:
 
 - **Dates away from the host**: a user in another zone than the server, a day
-  with no midnight or with 23 or 25 hours, an invalid date that still tests
-  as truthy.
+  with no midnight (clocks go forward at 00:00 in `America/Santiago` and
+  `Africa/Cairo`; a zone whose clocks change at 02:00 has a midnight every
+  day and shows nothing), a zone name that is not one, an invalid date that
+  still tests as truthy.
 - **A check after its effect**: the write, send or charge happens before the
   validation that refuses the input, or a failure halfway leaves what it
   wrote.

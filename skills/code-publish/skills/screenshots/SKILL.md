@@ -35,8 +35,9 @@ through the app. Never draw a mock-up.
 
 **Before shots:** take them before you edit. After that, run the base in a
 temporary worktree at `git merge-base origin/<base> HEAD`, and remove it
-afterwards. Save its pictures outside it, because removing it deletes them. Use the same data, width and crop for both. If the old version can't
-hold the same data, use the nearest it can and say so in the body.
+afterwards. Save its pictures outside it, because removing it deletes them. Use the
+same data, width and crop for both. If the old version can't hold the same data,
+use the nearest it can and say so in the body.
 
 **A page that needs no sign-in:** `shoot.ts`, beside this file. It takes sharp
 shots, waits for images and fonts, and leaves a margin around a crop. It needs
@@ -64,6 +65,9 @@ bun -i <this skill's folder>/shoot.ts http://localhost:3000/drafts \
 **A page that needs a sign-in:** the repository's `verify-*` skill if it has one
 (`create-verify-skill` makes one), or a short Playwright script that signs in
 through the form as a test user.
+
+**iOS or Android:** your host's device tools, or the simulator's own screenshot
+command.
 
 Keep the files out of Git: save them outside the repository, or add their folder to
 `"$(git rev-parse --git-common-dir)/info/exclude"`.

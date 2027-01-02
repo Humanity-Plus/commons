@@ -14,7 +14,7 @@
     {
       "name": "hp-code-publish",
       "source": "./skills/code-publish",
-      "description": "Publishing work to GitHub: clear prose deliverables (write-clearly), outcome-led PRs (create-pr), and attribution headers on agent-authored comments (github-comment-attribution)."
+      "description": "Publishing work to GitHub: clear prose deliverables (write-clearly), outcome-led PRs (create-pr), pictures of a visible change (screenshots), and attribution headers on agent-authored comments (github-comment-attribution)."
     },
     {
       "name": "hp-agentic-workflows",

@@ -89,12 +89,14 @@ Structure, in this order:
    - **Show a change people can see** under a `## Screenshots` heading right
      after the solution: the changed part, and the same part before when it
      existed, or a short video when the change is motion.
+     - The `screenshots` skill, if installed, covers taking and placing them.
      - Check each one for secrets and real people's data before it leaves the
        machine, and retake any that shows some.
-     - Host them with a `screenshots` skill if one is installed, or the way the
-       repo's instructions say. With neither, save them outside the repository,
-       file the PR, and give the user the paths to drag in. Never commit them to
-       the branch or pick an image host yourself.
+     - `gh` 2.99 or later uploads them, if you have push access: point at the local
+       files in the body, and pass each with `--attach` to `gh pr create` or
+       `gh pr edit`. If it can't, host them the way the repo's instructions say, or
+       file the PR without them and give the user the files to drag in. Never commit
+       them to the branch or pick an image host yourself.
      - If one is missing, say so and why, under the heading and when you report
        the PR.
 3. **Verification** — what you actually ran or tested and what happened.

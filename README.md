@@ -156,7 +156,7 @@ until a fresh review has run against the code being PR'd.
 
 ### Code publish
 
-Three skills for the moment work leaves your machine and lands on GitHub. They
+Four skills for the moment work leaves your machine and lands on GitHub. They
 share one philosophy: **disclose who wrote it, and make what was written easy to
 read** — the opposite of skills that try to make agent output pass as human.
 Also installable as the `hp-code-publish` plugin
@@ -170,6 +170,10 @@ Cuts filler and hedging, names sources, prefers mechanism or number over vibes.
 Opens or updates a pull request with an outcome-led title in the repo's own
 convention and a problem-first description a reviewer can understand without
 reconstructing the motivation from the diff.
+
+**[screenshots](skills/code-publish/skills/screenshots/SKILL.md)**
+Takes screenshots of a visible change, checks them for private data, and uploads
+them to the PR or issue with `gh`, so nobody drags files into a browser.
 
 **[github-comment-attribution](skills/code-publish/skills/github-comment-attribution/SKILL.md)**
 Prepends a one-line attribution header to agent-authored GitHub comments, issues,

@@ -18,7 +18,9 @@ the change exists. Optimize for them — not for documenting your work.
 ## 1. Before writing anything
 
 1. **Check for an existing PR** on this branch: `gh pr list --head <branch>`.
-   If one exists, update it (`gh pr edit`) instead of opening a duplicate.
+   If one exists, update it (`gh pr edit`) instead of opening a duplicate, and
+   keep the pictures already in its body unless you replace them: they may exist
+   nowhere else.
 2. **Establish the base branch** (`gh repo view --json defaultBranchRef`, or
    the base the user named) and read the real change:
 
@@ -84,11 +86,21 @@ Structure, in this order:
 2. **Solution** — how the change addresses it, at the level of approach and
    key decisions (and trade-offs, if any were real). Name the important moving
    parts; do not inventory files.
+   - **Show a change people can see** under a `## Screenshots` heading right
+     after the solution: the changed part, and the same part before when it
+     existed, or a short video when the change is motion.
+     - Check each one for secrets and real people's data before it leaves the
+       machine, and retake any that shows some.
+     - Host them with a `screenshots` skill if one is installed, or the way the
+       repo's instructions say. With neither, save them outside the repository,
+       file the PR, and give the user the paths to drag in. Never commit them to
+       the branch or pick an image host yourself.
+     - If one is missing, say so and why, under the heading and when you report
+       the PR.
 3. **Verification** — what you actually ran or tested and what happened.
    Honest scope: if something wasn't verified, say so plainly.
 4. **Notes for the reviewer** *(only when needed)* — risky spots, follow-ups
    deferred with the user's agreement, migration steps, breaking changes.
-   Screenshots or a short video for anything visual.
 5. **System change block** *(only when the repo has a primitives map)* — if the
    base branch has a `primitives.yaml` under `docs/` and the review toolkit's
    `review-pr` skill is installed, include its system-recap block: build a
@@ -157,7 +169,8 @@ When asked to bring an **existing** PR's title and body up to this standard
 3. **Preserve what other tools maintain**: the system-recap block between its
    `<!-- system-recap:start/end -->` markers, attribution footers, and any
    HTML-comment markers you don't recognize — rewrite around them, never
-   through them.
+   through them. Keep the screenshots too; if they no longer match the change,
+   replace them or say they're out of date.
 4. Show the before/after title and body and **confirm before `gh pr edit`** —
    editing a filed PR is a visible action, and in squash-merge repos the title
    you're changing is the future commit subject.

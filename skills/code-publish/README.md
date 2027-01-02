@@ -45,10 +45,14 @@ The skills read your repo as they work, so setup is short: sign in with
 
 - **On your machine:** `git` and `gh` to read the branch, its diff, and the repo's
   PR history; `bun` only for the optional system-recap block, which `create-pr`
-  adds when the review toolkit and a primitives map are present.
+  adds when the review toolkit and a primitives map are present. To take
+  screenshots of a visible change, `create-pr` may also run your app.
 - **To GitHub, through your `gh` login, only when you ask:** pull requests,
   comments, issues, and replies. `create-pr` updates an existing PR on the same
   branch instead of opening a duplicate, and rewrites an existing PR's title and
   body only after showing you the change and getting your confirmation.
-- **Nowhere else.** No telemetry and no other servers, and no token or key is ever
-  read: GitHub access goes through your existing `gh` login.
+- **To an image host, only one you set up:** screenshots of a visible change go
+  where your own `screenshots` skill or your repo's instructions say. With neither,
+  `create-pr` uploads nothing and gives you the files to add to the PR.
+- **Nowhere else.** No telemetry and no other servers. GitHub access goes through
+  your existing `gh` login, and the plugin never reads a token or key.
